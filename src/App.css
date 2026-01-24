@@ -109,3 +109,48 @@ body {
 .hide-scrollbar::-webkit-scrollbar {
     display: none;
 }
+
+/* --- RESPONSIVE MEDIA QUERIES --- */
+@media (max-width: 768px) {
+    :root {
+        --header-height: 60px;
+        --radius-lg: 12px;
+    }
+
+    body {
+        font-size: 14px;
+    }
+
+    h1 {
+        font-size: 2rem !important;
+        /* Override inline styles if classes match */
+    }
+
+    h2 {
+        font-size: 1.5rem !important;
+    }
+
+    /* Generic Utility for stacking flex containers */
+    .flex-stack-mobile {
+        flex-direction: column !important;
+    }
+
+    .hide-mobile {
+        display: none !important;
+    }
+
+    /* Force full width on standard Layout blocks if they were fixed width */
+    .flex-stack-mobile>div {
+        width: 100% !important;
+        border-right: none !important;
+        /* Remove sidebar border */
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        /* Add border bottom */
+    }
+}
+
+@media (min-width: 769px) {
+    .hide-desktop {
+        display: none !important;
+    }
+}

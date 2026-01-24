@@ -1,6 +1,60 @@
 import axios from 'axios';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 import ServerManager from './ServerManager.js';
-import { SERVER_CONFIG } from '../config/servers.js';
+import { SERVER_CONFIG, PROXY_CONFIG, AD_BLOCK_CONFIG } from '../config/servers.js';
+
+// --- AD BLOCKER UTILITY ---
+const AdBlocker = {
+    shouldBlock: (url) => {
+        if (!AD_BLOCK_CONFIG || !AD_BLOCK_CONFIG.enabled) return false;
+
+        // Check blocked domains
+        const domainMatch = AD_BLOCK_CONFIG.blockedDomains.some(domain => url.includes(domain));
+        if (domainMatch) return true;
+
+        // Check patterns
+        return AD_BLOCK_CONFIG.blockPatterns.some(pattern => pattern.test(url));
+    },
+
+    cleanHtml: (html) => {
+        if (!AD_BLOCK_CONFIG || !AD_BLOCK_CONFIG.enabled) return html;
+        let cleaned = html;
+        AD_BLOCK_CONFIG.scriptPatterns.forEach(pattern => {
+            cleaned = cleaned.replace(pattern, '');
+        });
+        return cleaned;
+    }
+};
+
+// --- PROXY MANAGER UTILITY ---
+class ProxyManager {
+    constructor() {
+        this.proxies = (PROXY_CONFIG && PROXY_CONFIG.proxies) ? PROXY_CONFIG.proxies.filter(p => p.active) : [];
+        this.currentIndex = 0;
+    }
+
+    getAgent() {
+        if (!PROXY_CONFIG || !PROXY_CONFIG.enabled || this.proxies.length === 0) return null;
+
+        let proxy;
+        if (PROXY_CONFIG.rotationStrategy === 'random') {
+            const idx = Math.floor(Math.random() * this.proxies.length);
+            proxy = this.proxies[idx];
+        } else {
+            // Round-robin
+            proxy = this.proxies[this.currentIndex];
+            this.currentIndex = (this.currentIndex + 1) % this.proxies.length;
+        }
+
+        const auth = proxy.username ? `${proxy.username}:${proxy.password}@` : '';
+        const proxyUrl = `${proxy.protocol}://${auth}${proxy.host}:${proxy.port}`;
+
+        console.log(`[ProxyManager] 🔄 Routing via ${proxy.id} (${proxy.host})`);
+        return new HttpsProxyAgent(proxyUrl);
+    }
+}
+
+const proxyManager = new ProxyManager();
 
 class StreamService {
     constructor() {
@@ -15,25 +69,36 @@ class StreamService {
         // Normalize type
         const type = (mediaType === 'series' || mediaType === 'tv') ? 'tv' : 'movie';
 
-        console.log(`[StreamService] Fetching sources for ${type} ${mediaId} S${season}E${episode}`);
+        console.log(`[StreamService] 🔍 Fetching sources for ${type} ${mediaId} S${season}E${episode}`);
 
         for (const server of availableServers) {
-            if (!server.buildUrl) continue;
+            try {
+                if (!server.buildUrl) {
+                    console.warn(`[StreamService] ⚠️ Server ${server.id} missing buildUrl function!`);
+                    continue;
+                }
 
-            const directUrl = server.buildUrl(mediaId, type, season, episode);
+                // Generate direct URL
+                const directUrl = server.buildUrl(mediaId, type, season, episode);
 
-            sources.push({
-                serverId: server.id,
-                serverName: server.name,
-                priority: server.priority,
-                url: directUrl,
-                quality: 'HD', // Assume HD for embeds
-                type: 'embed' // Switching to mostly Embeds/Iframe as they are more reliable for these providers
-            });
+                sources.push({
+                    serverId: server.id,
+                    serverName: server.name,
+                    priority: server.priority,
+                    url: directUrl,
+                    quality: 'HD',
+                    type: 'embed',
+                    requiresProxy: server.requiresProxy
+                });
+
+                console.log(`[StreamService] ✅ Added source: ${server.name}`);
+            } catch (err) {
+                console.error(`[StreamService] ❌ Failed to build URL for ${server.name}:`, err.message);
+            }
         }
 
         if (sources.length === 0) {
-            console.error('[StreamService] No sources found.');
+            console.error('[StreamService] ❌ No sources found.');
             throw new Error('No streaming sources available');
         }
 
@@ -41,20 +106,64 @@ class StreamService {
             mediaId,
             mediaType: type,
             sources: sources.sort((a, b) => a.priority - b.priority),
-            fallbackEnabled: true
+            fallbackEnabled: true,
+            proxyEnabled: PROXY_CONFIG ? PROXY_CONFIG.enabled : false
         };
     }
 
-    // Proxy logic is less needed for Embeds, but we keep it if we ever need to proxy direct streams.
-    // For the current "VidSrc" strategy, we typically return the URL for the frontend to put in an <iframe>
-    // OR we try to scrape the MP4. Scrapping is unstable. 
-    // STRATEGY CHANGE: Return the Embed URL directly for the frontend IframePlayer. 
-    // This is 100x more reliable than server-side proxying of pirated streams which often have CAPTCHAs.
+    // Proxy Stream Request (For future direct stream support)
+    async proxyStream(req, res, targetUrl) {
+        // 1. Security Check
+        if (AdBlocker.shouldBlock(targetUrl)) {
+            console.warn(`[AdBlock] 🛡️ Blocked request to malicious source: ${targetUrl}`);
+            return res.status(403).send('Blocked by Stunnis AdShield');
+        }
 
-    async proxyStream(req, res, sourceUrl, serverId) {
-        // Legacy proxy support - mostly unused now with Embed strategy
-        // But keeping basic pipe for HLS if we add M3U8 providers later.
-        return res.status(501).json({ error: 'Direct Proxy not supported for Embed sources. Use client-side iframe.' });
+        try {
+            const agent = proxyManager.getAgent();
+
+            console.log(`[StreamProxy] 🚀 Proxying: ${targetUrl}`);
+
+            const response = await axios({
+                method: 'get',
+                url: targetUrl,
+                responseType: 'stream',
+                httpsAgent: agent, // Use rotating proxy
+                timeout: SERVER_CONFIG.timeout,
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'DNT': '1', // Do Not Track
+                    'Sec-GPC': '1' // Global Privacy Control
+                }
+            });
+
+            // Pipe data efficiently
+            response.data.pipe(res);
+
+        } catch (error) {
+            console.error(`[StreamProxy] ⚠️ Proxy Error:`, error.message);
+
+            // Graceful degradation
+            if (PROXY_CONFIG && PROXY_CONFIG.fallbackToDirect) {
+                console.log(`[StreamProxy] ⚠️ Falling back to direct connection...`);
+
+                // Reuse axios without agent
+                try {
+                    const directResponse = await axios({
+                        method: 'get',
+                        url: targetUrl,
+                        responseType: 'stream',
+                        timeout: SERVER_CONFIG.timeout
+                    });
+                    directResponse.data.pipe(res);
+                } catch (directErr) {
+                    res.status(502).send('Proxy Gateway & Direct Fallback Error');
+                }
+                return;
+            }
+
+            res.status(502).send('Proxy Gateway Error');
+        }
     }
 
     getActiveStreamCount() {

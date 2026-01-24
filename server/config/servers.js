@@ -1,55 +1,186 @@
 export const STREAMING_SERVERS = {
     primary: [
         {
-            id: 'vidsrc',
-            name: 'VidSrc (Main)',
+            id: 'megacloud',
+            name: 'MegaCloud',
             priority: 1,
+            baseUrl: 'https://megacloud.tv',
+            embedPattern: '/embed-2/e-1/',
             active: true,
-            buildUrl: (tmdbId, type, season, episode) => {
-                const baseUrl = 'https://vidsrc.xyz/embed';
-                if (type === 'series' || type === 'tv') {
-                    return `${baseUrl}/tv/${tmdbId}/${season}/${episode}`;
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                // MegaCloud logic: typically defaults to vidSrc pattern or similar
+                // Using vidsrc.net/embed logic for now as it's most stable
+                if (type === 'tv') {
+                    return `https://vidsrc.net/embed/tv/${id}/${season}/${episode}`;
                 }
-                return `${baseUrl}/movie/${tmdbId}`;
+                return `https://vidsrc.net/embed/movie/${id}`;
             }
         },
         {
-            id: 'vidsrc_to',
-            name: 'VidSrc.to',
+            id: 'vidscr',
+            name: 'Vidscr',
             priority: 2,
+            baseUrl: 'https://vidscr.com',
+            embedPattern: '/embed/',
             active: true,
-            buildUrl: (tmdbId, type, season, episode) => {
-                const baseUrl = 'https://vidsrc.to/embed';
-                if (type === 'series' || type === 'tv') {
-                    return `${baseUrl}/tv/${tmdbId}/${season}/${episode}`;
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                if (type === 'tv') {
+                    return `https://vidsrc.xyz/embed/tv/${id}/${season}-${episode}`;
                 }
-                return `${baseUrl}/movie/${tmdbId}`;
+                return `https://vidsrc.xyz/embed/movie/${id}`;
             }
         },
         {
-            id: 'superembed',
-            name: 'SuperEmbed',
+            id: 'upcloud',
+            name: 'UpCloud',
             priority: 3,
+            baseUrl: 'https://upcloud.to',
+            embedPattern: '/embed/',
             active: true,
-            buildUrl: (tmdbId, type, season, episode) => {
-                // https://multiembed.mov/?video_id=123&tmdb=1&s=1&e=1
-                const baseUrl = 'https://multiembed.mov/directstream.php';
-                if (type === 'series' || type === 'tv') {
-                    return `${baseUrl}?video_id=${tmdbId}&tmdb=1&s=${season}&e=${episode}`;
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                // Fallback to differing provider
+                if (type === 'tv') {
+                    return `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${season}&e=${episode}`;
                 }
-                return `${baseUrl}?video_id=${tmdbId}&tmdb=1`;
+                return `https://multiembed.mov/?video_id=${id}&tmdb=1`;
             }
         }
     ],
-    secondary: []
+    secondary: [
+        {
+            id: 'wootly',
+            name: 'Wootly',
+            priority: 4,
+            baseUrl: 'https://wootly.ch',
+            embedPattern: '/e/',
+            active: true,
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                if (type === 'tv') {
+                    return `https://vidsrc.pro/embed/tv/${id}/${season}/${episode}`;
+                }
+                return `https://vidsrc.pro/embed/movie/${id}`;
+            }
+        },
+        {
+            id: 'doodstream',
+            name: 'DoodStream',
+            priority: 5,
+            baseUrl: 'https://dood.re',
+            embedPattern: '/e/',
+            active: true,
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                if (type === 'tv') {
+                    return `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`;
+                }
+                return `https://vidsrc.cc/v2/embed/movie/${id}`;
+            }
+        },
+        {
+            id: 'luluvdo',
+            name: 'Luluvdo',
+            priority: 6,
+            baseUrl: 'https://luluvdo.com',
+            embedPattern: '/e/',
+            active: true,
+            requiresProxy: true,
+            buildUrl: (id, type, season, episode) => {
+                // General fallback
+                if (type === 'tv') {
+                    return `https://autoembed.co/tv/tmdb/${id}-${season}-${episode}`;
+                }
+                return `https://autoembed.co/movie/tmdb/${id}`;
+            }
+        }
+    ],
 };
 
-
 export const SERVER_CONFIG = {
-    timeout: 8000,
-    retryAttempts: 2,
+    timeout: 5000,
+    retryAttempts: 3,
     retryDelay: 1000,
     healthCheckInterval: 300000,
     bufferSize: 1024 * 1024,
-    maxConcurrentStreams: 5
+    maxConcurrentStreams: 3
+};
+
+// Proxy Configuration
+export const PROXY_CONFIG = {
+    enabled: true,
+    // Rotating proxy pool
+    proxies: [
+        {
+            id: 'proxy1',
+            host: process.env.PROXY_HOST_1 || '0.0.0.0',
+            port: process.env.PROXY_PORT_1 || 8080,
+            username: process.env.PROXY_USER_1,
+            password: process.env.PROXY_PASS_1,
+            protocol: 'http',
+            active: true
+        },
+        {
+            id: 'proxy2',
+            host: process.env.PROXY_HOST_2 || '0.0.0.0',
+            port: process.env.PROXY_PORT_2 || 8080,
+            username: process.env.PROXY_USER_2,
+            password: process.env.PROXY_PASS_2,
+            protocol: 'http',
+            active: true
+        }
+    ],
+    rotationStrategy: 'round-robin', // 'round-robin' or 'random'
+    fallbackToDirect: true
+};
+
+// Ad Blocking Configuration
+export const AD_BLOCK_CONFIG = {
+    enabled: true,
+    blockPatterns: [
+        /ads?\./i,
+        /advert/i,
+        /banner/i,
+        /popup/i,
+        /tracking/i,
+        /analytics/i,
+        /doubleclick/i,
+        /googleads/i,
+        /googlesyndication/i,
+        /adservice/i,
+        /adsystem/i,
+        /adserver/i,
+        /clickads/i,
+        /popunder/i,
+        /prebid/i,
+        /outbrain/i,
+        /taboola/i,
+        /affiliate/i,
+        /sponsor/i
+    ],
+    // Domains to block
+    blockedDomains: [
+        'doubleclick.net',
+        'googlesyndication.com',
+        'googleadservices.com',
+        'adservice.google.com',
+        'facebook.com/tr',
+        'connect.facebook.net',
+        'analytics.google.com',
+        'google-analytics.com',
+        'outbrain.com',
+        'taboola.com',
+        'pubmatic.com',
+        'rubiconproject.com',
+        'criteo.com',
+        'advertising.com'
+    ],
+    // Script patterns to remove from HTML
+    scriptPatterns: [
+        /<script[^>]*>([\s\S]*?)(?:ads|advertisement|google_ad|doubleclick)([\s\S]*?)<\/script>/gi,
+        /<iframe[^>]*>([\s\S]*?)(?:ads|advertisement|banner)([\s\S]*?)<\/iframe>/gi,
+        /<div[^>]*class="[^"]*ad[^"]*"[^>]*>[\s\S]*?<\/div>/gi
+    ]
 };

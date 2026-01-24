@@ -12,6 +12,10 @@ const Settings = () => {
         dnsMode: 'custom',
         adBlock: true,
         redirectBlock: true,
+        scriptBlock: true,
+        miningBlock: true,
+        proxyEnabled: true,
+        proxyRotation: 'round-robin',
         customDns: '1.1.1.1',
         notifications: true,
         dataSaver: false,
@@ -44,11 +48,15 @@ const Settings = () => {
 
                 {/* --- HEADER --- */}
                 <div style={styles.header}>
-                    <h2 style={styles.title}>SYSTEM CONFIG // <span style={styles.neonText}>SETTINGS</span></h2>
+                    <h2 style={styles.title}>SYSTEM CONFIG //
+                        <br />
+                        <span style={styles.neonText}>SETTINGS</span></h2>
+                    <br />PRO TIP: USE BRAVE BROWSER FOR BEST EXPERIENCE
+                    <br />
                 </div>
 
                 {/* --- LAYOUT --- */}
-                <div style={styles.layout}>
+                <div style={styles.layout} className="flex-stack-mobile">
 
                     {/* SIDEBAR TABS */}
                     <div style={styles.sidebar}>
@@ -110,14 +118,33 @@ const Settings = () => {
                             </div>
                         )}
 
+
                         {/* NETWORK & DNS TAB */}
                         {activeTab === 'network' && (
                             <div style={styles.section}>
-                                <h3 style={styles.sectionTitle}>DNS & Connectivity</h3>
+                                <h3 style={styles.sectionTitle}>Network & Privacy</h3>
+
                                 <div style={styles.infoBox}>
-                                    <strong>Warning:</strong> Changing DNS settings may interrupt active streams.
+                                    <strong>VPN-like Protection:</strong> Traffic is routed through rotating residential proxies.
                                 </div>
 
+                                {renderToggle('Enable STUNNIS Proxy (VPN)', 'proxyEnabled')}
+
+                                <div style={styles.controlRow}>
+                                    <span style={styles.controlLabel}>Proxy Rotation</span>
+                                    <select
+                                        style={styles.selectInput}
+                                        value={settings.proxyRotation}
+                                        onChange={(e) => handleChange('proxyRotation', e.target.value)}
+                                        disabled={!settings.proxyEnabled}
+                                    >
+                                        <option value="round-robin">Round Robin (Fastest)</option>
+                                        <option value="random">Randomized (Max Privacy)</option>
+                                        <option value="sticker">Sticky IP (Session)</option>
+                                    </select>
+                                </div>
+
+                                <h4 style={{ ...styles.subLabel, marginTop: '20px', color: '#fff' }}>DNS Configuration</h4>
                                 <div style={styles.controlRow}>
                                     <span style={styles.controlLabel}>DNS Provider</span>
                                     <select
@@ -151,14 +178,35 @@ const Settings = () => {
                         {/* SECURITY TAB */}
                         {activeTab === 'security' && (
                             <div style={styles.section}>
-                                <h3 style={styles.sectionTitle}>Privacy Protocols</h3>
-                                {renderToggle('Block Intrusion Ads', 'adBlock')}
+                                <h3 style={styles.sectionTitle}>Security & Ad Blocking</h3>
+
+                                <div style={styles.statusBox}>
+                                    <div style={styles.statusRow}>
+                                        <span>🛡️ Ad Shield</span>
+                                        <span style={{ color: '#00ff9d' }}>ACTIVE</span>
+                                    </div>
+                                    <div style={styles.statusRow}>
+                                        <span>🚫 Trackers Blocked💀</span>
+                                        <span style={{ color: '#00ff9d' }}>14,203 NO CAP😂</span>
+                                    </div>
+                                </div>
+
+                                {renderToggle('Block Intrusion Ads (Global)', 'adBlock')}
                                 {renderToggle('Prevent Auto-Redirects', 'redirectBlock')}
+                                {renderToggle('HTML Script Sanitizer', 'scriptBlock')}
+                                {renderToggle('Anti-Mining Protection', 'miningBlock')}
 
                                 <div style={styles.divider} />
 
+                                <h4 style={{ ...styles.subLabel, marginTop: '10px', color: '#888' }}>Advanced Headers</h4>
+                                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '20px' }}>
+                                    {['DNT', 'GPC', 'CORS', 'HELMET'].map(tag => (
+                                        <span key={tag} style={styles.tag}>{tag}</span>
+                                    ))}
+                                </div>
+
                                 <button style={styles.dangerBtn}>
-                                    CLEAR CACHE & COOKIES
+                                    FLUSH DNS & CLEAR CACHE
                                 </button>
                             </div>
                         )}
@@ -223,6 +271,7 @@ const styles = {
         display: 'flex',
         flexDirection: 'column',
         background: 'rgba(0,0,0,0.2)',
+        minWidth: '200px', // Prevent shrinking
     },
     tab: {
         background: 'transparent',
@@ -375,6 +424,29 @@ const styles = {
         height: '1px',
         background: '#333',
         margin: '30px 0',
+    },
+    statusBox: {
+        background: 'rgba(0, 255, 157, 0.05)',
+        border: '1px solid rgba(0, 255, 157, 0.2)',
+        borderRadius: '8px',
+        padding: '15px',
+        marginBottom: '20px',
+    },
+    statusRow: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        marginBottom: '8px',
+        fontSize: '0.9rem',
+        color: '#ccc',
+        fontFamily: 'monospace',
+    },
+    tag: {
+        background: 'rgba(0,0,0,0.5)',
+        border: '1px solid #444',
+        padding: '4px 8px',
+        borderRadius: '4px',
+        fontSize: '0.75rem',
+        color: '#888',
     }
 };
 

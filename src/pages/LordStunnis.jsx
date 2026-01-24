@@ -56,8 +56,9 @@ const LordStunnis = () => {
                     <div style={styles.profileSection}>
                         <h1 style={styles.alias}>LORD<span style={styles.neonText}>STUNNIS</span></h1>
                         <p style={styles.tagline}>LORDSTUNNIS ENTERTAINMENT</p>
-                        <p style={styles.tagline}>LORDSTUNNIS ENTERTAINMENT</p>
-                        <p style={styles.tagline}>LORDSTUNNIS ENTERTAINMENT</p>
+                        <p style={styles.tagline}>I DONT HAVE TO DEAL WITH YOU UNCOPING MECHANISM🫴</p>
+                        <p style={styles.tagline}>REMEMBER TO SMOOKE WEED AND DRINK WATER</p>
+                        <p style={styles.tagline}>GET EMPOLYED YOU WONT COME</p>
 
 
                         <div style={styles.socialBar}>

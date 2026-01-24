@@ -14,6 +14,14 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 
+// Global Privacy & Security Headers
+app.use((req, res, next) => {
+    res.setHeader('Sec-GPC', '1'); // Global Privacy Control
+    res.setHeader('DNT', '1'); // Do Not Track
+    res.setHeader('X-DNS-Prefetch-Control', 'off'); // Prevent DNS Leaks
+    next();
+});
+
 // CORS configuration
 app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:5173',
