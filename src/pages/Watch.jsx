@@ -1,0 +1,204 @@
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import VideoPlayer from '../components/VideoPlayer';
+import { contentService } from '../services/contentService';
+import { Play, Calendar, Star } from 'lucide-react';
+
+const Watch = () => {
+    const [searchParams] = useSearchParams();
+    const contentId = searchParams.get('id');
+    const [loading, setLoading] = useState(true);
+    const [metadata, setMetadata] = useState(null);
+
+    // Series Specific State
+    const [selectedSeasonNumber, setSelectedSeasonNumber] = useState(1);
+    const [episodes, setEpisodes] = useState([]);
+    const [currentEpisode, setCurrentEpisode] = useState(null); // { number: 1, id: ... }
+
+    // Initial Load: Metadata
+    useEffect(() => {
+        const loadContent = async () => {
+            try {
+                setLoading(true);
+                const targetId = contentId;
+                if (!targetId) return;
+
+                const urlType = searchParams.get('type');
+                const details = await contentService.getDetails(targetId, urlType);
+
+                setMetadata(details);
+
+                // If Series, load Season 1 Default
+                if (details && (details.type === 'series' || details.type === 'tv')) {
+                    if (details.seasons && details.seasons.length > 0) {
+                        const firstSeason = details.seasons[0].number;
+                        setSelectedSeasonNumber(firstSeason);
+                        // Fetch episodes for first season
+                        const eps = await contentService.getSeasonDetails(details.id, firstSeason);
+                        setEpisodes(eps);
+                        if (eps.length > 0) setCurrentEpisode(eps[0]);
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to load content", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadContent();
+    }, [contentId, searchParams]);
+
+    // Handle Season Change
+    const handleSeasonChange = async (seasonNum) => {
+        setSelectedSeasonNumber(seasonNum);
+        // Fetch new episodes
+        const eps = await contentService.getSeasonDetails(metadata.id, seasonNum);
+        setEpisodes(eps);
+    };
+
+    // Handle Episode Click
+    const handleEpisodeClick = (ep) => {
+        setCurrentEpisode(ep);
+        // Scroll to player
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    if (loading) return <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><div className="spinner"></div></div>;
+    if (!metadata) return <div style={{ padding: '2rem' }}>Content not found.</div>;
+
+    const isSeries = metadata.type === 'series' || metadata.type === 'tv';
+
+    return (
+        <div style={{
+            padding: '0',
+            minHeight: '100vh',
+            display: 'flex',
+            flexDirection: 'column',
+            background: '#000',
+            color: '#fff'
+        }}>
+            {/* Player Section */}
+            <div style={{ width: '100%', maxWidth: '1600px', margin: '0 auto', aspectRatio: '16/9', maxHeight: '85vh', position: 'relative' }}>
+                <VideoPlayer
+                    mediaId={metadata.id}
+                    mediaType={metadata.type}
+                    season={isSeries ? selectedSeasonNumber : null}
+                    episode={isSeries && currentEpisode ? currentEpisode.number : null}
+                />
+            </div>
+
+            {/* Info Section */}
+            <div style={{ padding: '2rem 4%', maxWidth: '1600px', margin: '0 auto', width: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '2rem' }}>
+                    <div style={{ flex: 1, minWidth: '300px' }}>
+                        <h1 style={{ fontSize: '2.5rem', marginBottom: '0.5rem', fontFamily: 'var(--font-display)' }}>
+                            {metadata.title}
+                            {isSeries && currentEpisode && (
+                                <span style={{ fontSize: '1.5rem', color: 'var(--primary-brand)', marginLeft: '1rem' }}>
+                                    S{selectedSeasonNumber}:E{currentEpisode.number} - {currentEpisode.title}
+                                </span>
+                            )}
+                        </h1>
+                        <div style={{ display: 'flex', gap: '1rem', color: 'var(--text-secondary)', fontSize: '1rem', marginBottom: '1.5rem', alignItems: 'center' }}>
+                            <span style={{ color: 'var(--success)', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <Star size={16} fill="currentColor" /> {metadata.rating}
+                            </span>
+                            <span>{metadata.year}</span>
+                            <span>{metadata.genres.join(', ')}</span>
+                            {isSeries && <span>{metadata.seasons?.length} Seasons</span>}
+                        </div>
+                        <p style={{ lineHeight: '1.6', color: '#ccc', maxWidth: '800px', marginBottom: '2rem' }}>
+                            {metadata.description}
+                        </p>
+                    </div>
+                </div>
+
+                {/* Series: Episodes List (Only for Series/TV) */}
+                {isSeries && metadata.seasons && (
+                    <div style={{ marginTop: '3rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '2rem', borderBottom: '1px solid #333', paddingBottom: '1rem' }}>
+                            <h3 style={{ margin: 0, fontSize: '1.5rem' }}>Episodes</h3>
+
+                            {/* Season Selector */}
+                            <select
+                                value={selectedSeasonNumber}
+                                onChange={(e) => handleSeasonChange(Number(e.target.value))}
+                                style={{
+                                    padding: '0.6rem 2rem',
+                                    background: 'var(--bg-surface)',
+                                    color: '#fff',
+                                    border: '1px solid #333',
+                                    borderRadius: 'var(--radius-md)',
+                                    fontSize: '1rem',
+                                    cursor: 'pointer',
+                                    outline: 'none'
+                                }}
+                            >
+                                {metadata.seasons.map((s) => (
+                                    <option key={s.id} value={s.number}>{s.title} ({s.episode_count} Eps)</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Episodes Grid */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                            {episodes.map((ep) => (
+                                <div key={ep.id} style={{
+                                    background: currentEpisode?.id === ep.id ? 'var(--bg-surface-hover)' : 'var(--bg-surface)',
+                                    border: currentEpisode?.id === ep.id ? '1px solid var(--primary-brand)' : '1px solid transparent',
+                                    borderRadius: 'var(--radius-md)',
+                                    overflow: 'hidden',
+                                    cursor: 'pointer',
+                                    transition: 'transform 0.2s',
+                                    display: 'flex',
+                                    flexDirection: 'column'
+                                }}
+                                    onClick={() => handleEpisodeClick(ep)}
+                                    onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
+                                    onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                >
+                                    {/* Thumbnail */}
+                                    <div style={{ position: 'relative', aspectRatio: '16/9' }}>
+                                        <img
+                                            src={ep.thumbnail || metadata.backdrop || metadata.poster}
+                                            alt={ep.title}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }}
+                                        />
+                                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.3)' }}>
+                                            <div style={{ background: 'rgba(0,0,0,0.6)', padding: '0.8rem', borderRadius: '50%' }}>
+                                                <Play size={20} fill="#fff" />
+                                            </div>
+                                        </div>
+                                        <span style={{
+                                            position: 'absolute', bottom: '5px', left: '5px',
+                                            background: 'rgba(0,0,0,0.7)', padding: '2px 6px',
+                                            borderRadius: '4px', fontSize: '0.8rem'
+                                        }}>
+                                            Episode {ep.number}
+                                        </span>
+                                    </div>
+
+                                    {/* Details */}
+                                    <div style={{ padding: '1rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                        <h4 style={{ marginBottom: '0.5rem', color: '#fff', fontSize: '1rem' }}>{ep.title}</h4>
+                                        <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                            <Calendar size={14} /> <span>{ep.air_date}</span>
+                                        </div>
+                                        <p style={{ fontSize: '0.85rem', color: '#aaa', maxHeight: '3em', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                                            {ep.description}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        {episodes.length === 0 && (
+                            <div style={{ padding: '2rem', textAlign: 'center', color: '#666' }}>No episodes found for this season.</div>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default Watch;

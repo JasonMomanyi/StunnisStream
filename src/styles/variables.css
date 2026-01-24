@@ -1,0 +1,39 @@
+:root {
+    /* Core Colors */
+    --bg-primary: #050505;
+    --bg-secondary: #0a0a0a;
+    --bg-surface: #141414;
+    --bg-surface-hover: #1f1f1f;
+
+    --text-primary: #ffffff;
+    --text-secondary: #a3a3a3;
+    --text-muted: #525252;
+
+    /* Brand / Accent */
+    --primary-brand: #00f0ff;
+    /* Neon Cyan */
+    --primary-glow: rgba(0, 240, 255, 0.3);
+    --error: #ef4444;
+    --success: #22c55e;
+
+    /* Typography */
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Outfit', sans-serif;
+
+    /* Spacing & Layout */
+    --header-height: 70px;
+    --sidebar-width: 240px;
+    --container-max: 1600px;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 16px;
+
+    /* Z-Index */
+    --z-header: 50;
+    --z-modal: 100;
+    --z-tooltip: 200;
+
+    /* Animations */
+    --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-smooth: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
