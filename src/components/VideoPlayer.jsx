@@ -35,14 +35,13 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             const response = await fetch(`${API_BASE}/sources/${mediaId}?${params}`);
             const data = await response.json();
 
-            if (data.success && data.data.sources.length > 0) {
+            if (data.success && data.data?.sources?.length > 0) {
                 setSources(data.data.sources);
                 setCurrentSourceIndex(0);
-                // Do NOT auto-load here, let the effect or render handle it? 
-                // Better to load state, but we need to trigger playback.
-                // We can just rely on state.
             } else {
-                setError('No streaming sources available for this title.');
+                const errorMsg = data.error || 'No streaming sources available for this title.';
+                console.warn('[VideoPlayer] API returned error or empty sources:', errorMsg);
+                setError(errorMsg);
                 setLoading(false);
             }
         } catch (err) {
