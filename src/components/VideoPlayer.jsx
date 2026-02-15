@@ -12,7 +12,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [error, setError] = useState(null);
     const [retryCount, setRetryCount] = useState(0);
 
-    const API_BASE = 'http://localhost:5000/api/streaming';
+    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/streaming';
     const MAX_RETRIES = 3;
 
     // Fetch available sources

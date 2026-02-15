@@ -22,9 +22,32 @@ app.use((req, res, next) => {
     next();
 });
 
+// Request Logging Middleware
+app.use((req, res, next) => {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+    next();
+});
+
 // CORS configuration
+const allowedOrigins = [
+    'https://stunnisstreaming.web.app',
+    'https://stunnisstreaming.firebaseapp.com',
+    'http://localhost:5173',
+    'http://localhost:5000'
+];
+
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+        // Allow requests with no origin (like mobile apps or curl requests)
+        if (!origin) return callback(null, true);
+
+        if (allowedOrigins.indexOf(origin) !== -1 || process.env.FRONTEND_URL === origin) {
+            callback(null, true);
+        } else {
+            console.warn(`[CORS] Blocked request from origin: ${origin}`);
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
     credentials: true
 }));
 
@@ -56,28 +79,38 @@ app.use('/api/streaming/stream', streamLimiter);
 // Routes
 app.use('/api/streaming', streamingRoutes);
 
-// Health check
+// Root Health Check (Required for Render)
+app.get('/', (req, res) => {
+    res.status(200).send('Stunnis Backend Online');
+});
+
+// Additional Health check endpoint
 app.get('/health', (req, res) => {
     res.json({
         status: 'ok',
         timestamp: new Date().toISOString(),
-        uptime: process.uptime()
+        uptime: process.uptime(),
+        environment: process.env.NODE_ENV || 'development'
     });
 });
 
-// Error handling middleware
+// Global Error Handling Middleware
 app.use((err, req, res, next) => {
-    console.error('[Server] Unhandled Error:', err.stack);
+    console.error(`[Server Error] ${new Date().toISOString()} - ${err.name}: ${err.message}`);
+    console.error(err.stack);
+
     if (!res.headersSent) {
         res.status(err.status || 500).json({
             success: false,
-            error: err.message || 'Internal server error'
+            error: err.message || 'Internal server error',
+            timestamp: new Date().toISOString()
         });
     }
 });
 
 // 404 handler
 app.use((req, res) => {
+    console.warn(`[404] Route not found: ${req.method} ${req.originalUrl}`);
     if (!res.headersSent) {
         res.status(404).json({
             success: false,
@@ -88,9 +121,10 @@ app.use((req, res) => {
 
 // Start server
 app.listen(PORT, () => {
-    console.log(`🚀 Streaming server running on port ${PORT}`);
-    console.log(`📺 Server health checks enabled`);
-    console.log(`🔄 Automatic failover enabled`);
+    console.log(`🚀 StunnisStream Server running on port ${PORT}`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`📺 Health checks enabled at / and /health`);
+    console.log(`🛡️ CORS allowed for: ${allowedOrigins.join(', ')}`);
 });
 
 export default app;
