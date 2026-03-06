@@ -87,7 +87,7 @@ class StreamService {
                     priority: server.priority,
                     url: directUrl,
                     quality: 'HD',
-                    type: 'embed',
+                    type: server.streamType || 'embed',
                     requiresProxy: server.requiresProxy
                 });
 
@@ -109,6 +109,29 @@ class StreamService {
             fallbackEnabled: true,
             proxyEnabled: PROXY_CONFIG ? PROXY_CONFIG.enabled : false
         };
+    }
+
+    // Resolve the best direct streaming URL for front-end (HLS preferred)
+    async resolveStreamUrl(mediaId, mediaType = 'movie', season = 1, episode = 1) {
+        try {
+            console.log(`[StreamService] 🔍 Resolving best URL for ${mediaType} ${mediaId}`);
+            const sourcesData = await this.getStreamingSources(mediaId, mediaType, season, episode);
+
+            // Prefer HLS over embed
+            const hlsSource = sourcesData.sources.find(s => s.type === 'hls');
+            if (hlsSource) {
+                return hlsSource;
+            }
+
+            if (sourcesData.sources.length > 0) {
+                return sourcesData.sources[0];
+            }
+
+            throw new Error('No sources could be resolved');
+        } catch (err) {
+            console.error(`[StreamService] ❌ Failed to resolve stream URL: ${err.message}`);
+            throw err;
+        }
     }
 
     // Proxy Stream Request (For future direct stream support)

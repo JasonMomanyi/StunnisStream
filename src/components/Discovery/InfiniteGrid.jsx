@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const InfiniteGrid = ({ items, onLoadMore, hasMore, loading }) => {

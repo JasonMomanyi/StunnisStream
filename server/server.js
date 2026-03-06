@@ -5,6 +5,16 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import streamingRoutes from './routes/streaming.js';
 
+// Global Error Handlers
+process.on('uncaughtException', (err) => {
+    console.error(`[Fatal Error] Uncaught Exception: ${err.message}`);
+    console.error(err.stack);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    console.error(`[Fatal Error] Unhandled Rejection at: ${promise}, reason: ${reason}`);
+});
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -37,17 +47,7 @@ const allowedOrigins = [
 ];
 
 app.use(cors({
-    origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps or curl requests)
-        if (!origin) return callback(null, true);
-
-        if (allowedOrigins.indexOf(origin) !== -1 || process.env.FRONTEND_URL === origin) {
-            callback(null, true);
-        } else {
-            console.warn(`[CORS] Blocked request from origin: ${origin}`);
-            callback(new Error('Not allowed by CORS'));
-        }
-    },
+    origin: (origin, callback) => callback(null, true), // Allow everything to bypass local strictness
     credentials: true
 }));
 
@@ -61,7 +61,7 @@ app.use(express.urlencoded({ extended: true }));
 // Rate limiting
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100,
+    max: 1000,
     message: 'Too many requests from this IP, please try again later.'
 });
 
@@ -120,11 +120,28 @@ app.use((req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-    console.log(`🚀 StunnisStream Server running on port ${PORT}`);
-    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-    console.log(`📺 Health checks enabled at / and /health`);
-    console.log(`🛡️ CORS allowed for: ${allowedOrigins.join(', ')}`);
-});
+try {
+    const server = app.listen(PORT, () => {
+        console.log(`🚀 StunnisStream Server running on port ${PORT}`);
+        console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+        console.log(`📺 Health checks enabled at / and /health`);
+        console.log(`🛡️ CORS allowed for: ${allowedOrigins.join(', ')}`);
+    });
+
+    // Graceful shutdown
+    const shutdown = () => {
+        console.log('🛑 Shutting down server gracefully...');
+        server.close(() => {
+            console.log('✅ Server closed.');
+            process.exit(0);
+        });
+    };
+
+    process.on('SIGTERM', shutdown);
+    process.on('SIGINT', shutdown);
+} catch (err) {
+    console.error(`[Server Error] Failed to start server: ${err.message}`);
+    process.exit(1);
+}
 
 export default app;

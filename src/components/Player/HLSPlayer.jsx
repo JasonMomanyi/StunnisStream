@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
+import PersistentSeekBar from './PersistentSeekBar';
 
 const HLSPlayer = ({ src, poster, autoPlay = false, onError }) => {
     const videoRef = useRef(null);
-    const [error, setError] = useState(null);
-    const [isLoaded, setIsLoaded] = useState(false);
 
     useEffect(() => {
         let hls;
@@ -14,16 +13,12 @@ const HLSPlayer = ({ src, poster, autoPlay = false, onError }) => {
                 const video = videoRef.current;
                 if (!video) return;
 
-                setError(null);
-                setIsLoaded(false);
-
                 if (Hls.isSupported()) {
                     hls = new Hls({ debug: false });
                     hls.loadSource(src);
                     hls.attachMedia(video);
 
                     hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                        setIsLoaded(true);
                         if (autoPlay) video.play().catch(() => { });
                     });
 
@@ -31,18 +26,16 @@ const HLSPlayer = ({ src, poster, autoPlay = false, onError }) => {
                         if (data.fatal) {
                             hls.destroy();
                             if (onError) onError();
-                            else setError("Stream Error");
                         }
                     });
                 } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                     video.src = src;
                     video.addEventListener('loadedmetadata', () => {
-                        setIsLoaded(true);
                         if (autoPlay) video.play().catch(() => { });
                     });
                 }
             } catch (err) {
-                setError("Player Error");
+                if (onError) onError();
             }
         };
 
@@ -61,6 +54,7 @@ const HLSPlayer = ({ src, poster, autoPlay = false, onError }) => {
                 controls
                 style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
+            <PersistentSeekBar videoRef={videoRef} />
         </div>
     );
 };

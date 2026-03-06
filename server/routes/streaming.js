@@ -30,6 +30,32 @@ router.get('/sources/:mediaId', async (req, res) => {
     }
 });
 
+// Resolve the best direct streaming URL (Ghost Backend Phonebook lookup)
+router.get('/resolve/:mediaId', async (req, res) => {
+    try {
+        const { mediaId } = req.params;
+        const { type, season, episode } = req.query;
+
+        const bestSource = await StreamService.resolveStreamUrl(
+            mediaId,
+            type || 'movie',
+            season ? parseInt(season) : null,
+            episode ? parseInt(episode) : null
+        );
+
+        res.json({
+            success: true,
+            data: { source: bestSource }
+        });
+    } catch (error) {
+        console.error('[API] Error resolving stream:', error);
+        res.status(500).json({
+            success: false,
+            error: error.message || 'Failed to resolve stream'
+        });
+    }
+});
+
 // Proxy stream request
 router.get('/stream/:serverId/:mediaId', async (req, res) => {
     try {

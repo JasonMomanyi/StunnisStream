@@ -8,6 +8,7 @@ export const STREAMING_SERVERS = {
             embedPattern: '/embed-2/e-1/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 // MegaCloud logic: typically defaults to vidSrc pattern or similar
                 // Using vidsrc.net/embed logic for now as it's most stable
@@ -25,6 +26,7 @@ export const STREAMING_SERVERS = {
             embedPattern: '/embed/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 if (type === 'tv') {
                     return `https://vidsrc.xyz/embed/tv/${id}/${season}-${episode}`;
@@ -40,6 +42,7 @@ export const STREAMING_SERVERS = {
             embedPattern: '/embed/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 // Fallback to differing provider
                 if (type === 'tv') {
@@ -58,6 +61,7 @@ export const STREAMING_SERVERS = {
             embedPattern: '/e/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 if (type === 'tv') {
                     return `https://vidsrc.pro/embed/tv/${id}/${season}/${episode}`;
@@ -73,6 +77,7 @@ export const STREAMING_SERVERS = {
             embedPattern: '/e/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 if (type === 'tv') {
                     return `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`;
@@ -88,12 +93,27 @@ export const STREAMING_SERVERS = {
             embedPattern: '/e/',
             active: true,
             requiresProxy: true,
+            streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
                 // General fallback
                 if (type === 'tv') {
                     return `https://autoembed.co/tv/tmdb/${id}-${season}-${episode}`;
                 }
                 return `https://autoembed.co/movie/tmdb/${id}`;
+            }
+        },
+        {
+            id: 'mock-hls',
+            name: 'Demo HLS Source',
+            priority: 7,
+            baseUrl: 'https://test-streams.mux.dev',
+            embedPattern: '/',
+            active: true,
+            requiresProxy: false,
+            streamType: 'hls',
+            buildUrl: (id, type, season, episode) => {
+                // A reliable public test HLS stream
+                return `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`;
             }
         }
     ],

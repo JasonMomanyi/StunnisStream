@@ -50,10 +50,16 @@ const Watch = () => {
 
     // Handle Season Change
     const handleSeasonChange = async (seasonNum) => {
-        setSelectedSeasonNumber(seasonNum);
-        // Fetch new episodes
-        const eps = await contentService.getSeasonDetails(metadata.id, seasonNum);
-        setEpisodes(eps);
+        try {
+            setSelectedSeasonNumber(seasonNum);
+            // Fetch new episodes
+            const eps = await contentService.getSeasonDetails(metadata.id, seasonNum);
+            setEpisodes(eps);
+        } catch (error) {
+            console.error('[Watch] Failed to change season:', error);
+            // Re-fetch failed or fallback
+            setEpisodes([]);
+        }
     };
 
     // Handle Episode Click

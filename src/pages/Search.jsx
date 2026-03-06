@@ -5,7 +5,7 @@ import { contentService } from '../services/contentService';
 import { useSearchParams } from 'react-router-dom';
 
 const Search = () => {
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchParams] = useSearchParams();
     const initialQuery = searchParams.get('q') || '';
 
     const [searchQuery, setSearchQuery] = useState(initialQuery);

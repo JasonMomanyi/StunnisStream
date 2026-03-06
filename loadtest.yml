@@ -1,0 +1,12 @@
+config:
+  target: "http://localhost:5000"
+  phases:
+    - duration: 10
+      arrivalRate: 1
+      rampTo: 50
+      name: "Ramp up to 50 users over 10 seconds"
+scenarios:
+  - name: "Resolve Stream (The Ghost Backend Phonebook)"
+    flow:
+      - get:
+          url: "/api/streaming/resolve/693134?type=movie"

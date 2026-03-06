@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
+import SwarmPlayer from './Player/SwarmPlayer';
+import PersistentSeekBar from './Player/PersistentSeekBar';
 
 const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const videoRef = useRef(null);
@@ -10,15 +12,9 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [currentSourceIndex, setCurrentSourceIndex] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [retryCount, setRetryCount] = useState(0);
 
     const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/streaming';
     const MAX_RETRIES = 3;
-
-    // Fetch available sources
-    useEffect(() => {
-        fetchSources();
-    }, [mediaId, mediaType, season, episode]);
 
     const fetchSources = async () => {
         try {
@@ -51,14 +47,12 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
         }
     };
 
-    const currentSource = sources[currentSourceIndex];
-
-    // Effect to load source when it changes
+    // Fetch available sources
     useEffect(() => {
-        if (sources.length > 0 && currentSource) {
-            loadSource(currentSource);
-        }
-    }, [currentSource, sources]);
+        fetchSources();
+    }, [mediaId, mediaType, season, episode]);
+
+    const currentSource = sources[currentSourceIndex];
 
     const loadSource = (source) => {
         setLoading(true);
@@ -81,41 +75,32 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
 
         // HLS / Proxy Handling
         const video = videoRef.current;
-        if (!video) return;
+        if (!video && source.type !== 'hls') return; // SwarmPlayer has its own ref
 
-        const proxyUrl = `${API_BASE}/stream/${source.serverId}/${mediaId}?url=${encodeURIComponent(source.url)}`;
+        const proxyUrl = source.url; // url already resolved by backend via getStreamingSources or proxy backend
 
         if (source.type === 'hls') {
-            if (Hls.isSupported()) {
-                const hls = new Hls();
-                hlsRef.current = hls;
-                hls.loadSource(proxyUrl);
-                hls.attachMedia(video);
-                hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                    setLoading(false);
-                    video.play().catch(e => console.log('Autoplay prevented'));
-                });
-                hls.on(Hls.Events.ERROR, (event, data) => {
-                    if (data.fatal) handleStreamError(source.serverId, data.type);
-                });
-            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                video.src = proxyUrl;
-                video.addEventListener('loadedmetadata', () => {
-                    setLoading(false);
-                    video.play();
-                });
-                video.addEventListener('error', () => handleStreamError(source.serverId, 'NATIVE_ERROR'));
-            }
+            // Handled by SwarmPlayer in return block
+            setLoading(false);
+            return;
         } else {
             // Direct MP4
+            if (!video) return;
             video.src = proxyUrl;
             video.addEventListener('loadedmetadata', () => {
                 setLoading(false);
-                video.play();
+                video.play().catch(() => console.log('Autoplay prevented'));
             });
             video.addEventListener('error', () => handleStreamError(source.serverId, 'MP4_ERROR'));
         }
     };
+
+    // Effect to load source when it changes
+    useEffect(() => {
+        if (sources.length > 0 && currentSource) {
+            loadSource(currentSource);
+        }
+    }, [currentSource, sources]);
 
     const handleStreamError = (serverId, errorType) => {
         console.warn(`[VideoPlayer] Stream error on ${serverId}:`, errorType);
@@ -177,14 +162,22 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     allowFullScreen
                     onLoad={() => setLoading(false)}
                 />
-            ) : (
-                <video
-                    ref={videoRef}
-                    controls
-                    className="video-player"
-                    playsInline
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            ) : currentSource?.type === 'hls' ? (
+                <SwarmPlayer
+                    streamUrl={currentSource.url}
+                    onPlaybackError={(err) => handleStreamError(currentSource?.serverId, err)}
                 />
+            ) : (
+                <>
+                    <video
+                        ref={videoRef}
+                        controls
+                        className="video-player"
+                        playsInline
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                    <PersistentSeekBar videoRef={videoRef} />
+                </>
             )}
         </div>
     );

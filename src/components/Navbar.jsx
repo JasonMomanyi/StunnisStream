@@ -9,7 +9,7 @@ const Navbar = () => {
 
     // Close mobile menu on route change
     useEffect(() => {
-        setIsMobileMenuOpen(false);
+        setTimeout(() => setIsMobileMenuOpen(false), 0);
     }, [location]);
 
     useEffect(() => {
