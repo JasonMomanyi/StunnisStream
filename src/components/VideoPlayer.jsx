@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import SwarmPlayer from './Player/SwarmPlayer';
 import PersistentSeekBar from './Player/PersistentSeekBar';
+import { robustFetch } from '../utils/config';
 
 const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const videoRef = useRef(null);
@@ -13,7 +14,6 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/streaming';
     const MAX_RETRIES = 3;
 
     const fetchSources = async () => {
@@ -28,7 +28,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             });
 
             console.log(`[VideoPlayer] Fetching sources for ${mediaId}...`);
-            const response = await fetch(`${API_BASE}/sources/${mediaId}?${params}`);
+            const response = await robustFetch(`/sources/${mediaId}?${params}`);
             const data = await response.json();
 
             if (data.success && data.data?.sources?.length > 0) {

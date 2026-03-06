@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { WatchHistoryManager } from '../../utils/watchHistory';
 import { Sparkles, Play } from 'lucide-react';
 import { contentService } from '../../services/contentService';
+import { robustFetch } from '../../utils/config';
 
 const AIRecommendationRow = () => {
     const navigate = useNavigate();
@@ -23,10 +24,8 @@ const AIRecommendationRow = () => {
                 return; // Nothing to recommend off of
             }
 
-            const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/streaming';
-            const aiEndpoint = API_BASE.replace('/streaming', '/ai/recommendations'); // Quick remap
-
-            const response = await fetch(aiEndpoint, {
+            // Use our new highly available fetch wrapper
+            const response = await robustFetch('/ai/recommendations'.replace('/api/streaming', ''), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ history })
