@@ -121,29 +121,31 @@ app.use((req, res) => {
     }
 });
 
-// Start server
-try {
-    const server = app.listen(PORT, () => {
-        console.log(`🚀 StunnisStream Server running on port ${PORT}`);
-        console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-        console.log(`📺 Health checks enabled at / and /health`);
-        console.log(`🛡️ CORS allowed for: ${allowedOrigins.join(', ')}`);
-    });
-
-    // Graceful shutdown
-    const shutdown = () => {
-        console.log('🛑 Shutting down server gracefully...');
-        server.close(() => {
-            console.log('✅ Server closed.');
-            process.exit(0);
+// Start server only if NOT running in a Vercel Serverless environment
+if (!process.env.VERCEL) {
+    try {
+        const server = app.listen(PORT, () => {
+            console.log(`🚀 StunnisStream Server running on port ${PORT}`);
+            console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+            console.log(`📺 Health checks enabled at / and /health`);
+            console.log(`🛡️ CORS allowed for: ${allowedOrigins.join(', ')}`);
         });
-    };
 
-    process.on('SIGTERM', shutdown);
-    process.on('SIGINT', shutdown);
-} catch (err) {
-    console.error(`[Server Error] Failed to start server: ${err.message}`);
-    process.exit(1);
+        // Graceful shutdown
+        const shutdown = () => {
+            console.log('🛑 Shutting down server gracefully...');
+            server.close(() => {
+                console.log('✅ Server closed.');
+                process.exit(0);
+            });
+        };
+
+        process.on('SIGTERM', shutdown);
+        process.on('SIGINT', shutdown);
+    } catch (err) {
+        console.error(`[Server Error] Failed to start server: ${err.message}`);
+        process.exit(1);
+    }
 }
 
 export default app;

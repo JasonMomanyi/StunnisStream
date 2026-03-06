@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import SwarmPlayer from './Player/SwarmPlayer';
 import PersistentSeekBar from './Player/PersistentSeekBar';
-import { robustFetch } from '../utils/config';
+import { robustFetch, resolveBackend, pollBackendReadiness } from '../utils/config';
 
 const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const videoRef = useRef(null);
@@ -14,12 +14,38 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
+    // Backend Readiness State Machine: UNKNOWN, WARMING, READY, FAILED
+    const [kernelState, setKernelState] = useState('UNKNOWN');
+    const [warmupTimeElapsed, setWarmupTimeElapsed] = useState(0);
+
     const MAX_RETRIES = 3;
 
     const fetchSources = async () => {
         try {
             setLoading(true);
             setError(null);
+
+            // --- COLD START GUARD ---
+            if (kernelState !== 'READY') {
+                const backend = await resolveBackend();
+                if (!backend.warm) {
+                    setKernelState('WARMING');
+                    try {
+                        await pollBackendReadiness(backend.url, (elapsed) => {
+                            setWarmupTimeElapsed(elapsed);
+                        });
+                        setKernelState('READY');
+                    } catch (e) {
+                        setKernelState('FAILED');
+                        setError('Backend failed to wake up. Please try again later. (Error 504)');
+                        setLoading(false);
+                        return; // Stop execution
+                    }
+                } else {
+                    setKernelState('READY');
+                }
+            }
+            // --- END GUARD ---
 
             const params = new URLSearchParams({
                 type: mediaType,
@@ -122,8 +148,17 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                     background: 'rgba(0,0,0,0.8)', color: 'white'
                 }}>
-                    <div className="spinner"></div>
-                    <p style={{ marginTop: '1rem', color: '#ccc' }}>Connecting to Server...</p>
+                    <div className="spinner" style={{ width: '40px', height: '40px', border: '4px solid rgba(255,255,255,0.3)', borderTop: '4px solid #00E676', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
+                    <p style={{ marginTop: '1rem', color: '#ccc', fontWeight: '500' }}>
+                        {kernelState === 'WARMING' 
+                            ? `Booting Backup Server... ${Math.round(warmupTimeElapsed / 1000)}s / 55s`
+                            : 'Connecting to Server...'}
+                    </p>
+                    {kernelState === 'WARMING' && (
+                        <p style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#888', maxWidth: '300px', textAlign: 'center' }}>
+                            Our primary streams are busy. We're spinning up the backup servers for you. This usually takes ~45 seconds.
+                        </p>
+                    )}
                 </div>
             )}
 
