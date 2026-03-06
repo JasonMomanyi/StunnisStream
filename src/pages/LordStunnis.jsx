@@ -1,3 +1,4 @@
+import { Instagram } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
 const LordStunnis = () => {
@@ -57,21 +58,21 @@ const LordStunnis = () => {
                         <h1 style={styles.alias}>LORD<span style={styles.neonText}>STUNNIS</span></h1>
                         <p style={styles.tagline}>LORDSTUNNIS ENTERTAINMENT</p>
                         <p style={styles.tagline}>I DONT HAVE TO DEAL WITH YOU UNCOPING MECHANISM🫴</p>
-                        <p style={styles.tagline}>REMEMBER TO SMOOKE WEED AND DRINK WATER</p>
+                        <p style={styles.tagline}>A SMALL PRICE TO PAY FOR SALVATION 🫴</p>
                         <p style={styles.tagline}>GET EMPOLYED YOU WONT COME</p>
 
 
                         <div style={styles.socialBar}>
                             {/* Replace # with your actual URLs */}
-                            <a href="https://instagram.com/lord_stunnis" target="_blank" rel="noreferrer" style={styles.socialBtn}>IG</a>
-                            <a href="https://discord.com/users/1092210946547654730" target="_blank" rel="noreferrer" style={styles.socialBtn}>DSC</a>
-                            <a href="https://jasonmomanyi.netlify.app" target="_blank" rel="noreferrer" style={styles.socialBtn}>WEB</a>
+                            <a href="https://discord.com/users/1092210946547654730" target="_blank" rel="noreferrer" style={styles.socialBtn}>DISCORD</a>
+                            <a href="https://jasonmomanyi.co.ke" target="_blank" rel="noreferrer" style={styles.socialBtn}>WEB</a>
+                            <a href='https://instagram.com/lord_stunnis' target='_blank' ref={Instagram}
                         </div>
 
                         <div style={styles.stats}>
                             <div style={styles.statItem}>
                                 <span style={styles.statLabel}>Current Focus</span>
-                                <span style={styles.statValue}>Phantom Sentinel</span>
+                                <span style={styles.statValue}>Contact Me For Any Issues</span>
                             </div>
                             <div style={styles.statItem}>
                                 <span style={styles.statLabel}>Main</span>
