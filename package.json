@@ -14,6 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@react-oauth/google": "^0.13.4",
     "axios": "^1.13.2",
     "compression": "^1.8.1",
     "cors": "^2.8.6",
@@ -22,6 +23,7 @@
     "helmet": "^8.1.0",
     "hls.js": "^1.6.15",
     "https-proxy-agent": "^7.0.6",
+    "jwt-decode": "^4.0.0",
     "lucide-react": "^0.563.0",
     "p2p-media-loader-core": "^2.2.2",
     "p2p-media-loader-hlsjs": "^2.2.2",
@@ -34,14 +36,12 @@
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
-    "artillery": "^2.0.30",
     "babel-plugin-react-compiler": "^1.0.0",
     "concurrently": "^9.2.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "playwright": "^1.58.2",
     "vite": "npm:rolldown-vite@7.2.5",
     "wait-on": "^9.0.4"
   },

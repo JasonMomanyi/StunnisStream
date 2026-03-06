@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { Search, Bell, User, Menu, X } from 'lucide-react';
+import { Search, Bell, Menu, X } from 'lucide-react';
+import LoginButton from './Auth/LoginButton';
 
 const Navbar = () => {
     const [scrolled, setScrolled] = useState(false);
@@ -86,17 +87,8 @@ const Navbar = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', color: '#fff' }}>
                     <Link to="/search" style={{ color: 'inherit' }}><Search size={22} /></Link>
                     <Bell size={22} style={{ cursor: 'pointer' }} />
-                    <div className="hide-mobile" style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '4px',
-                        background: 'var(--primary-brand)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer'
-                    }}>
-                        <User size={20} color="#000" />
+                    <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', marginLeft: '1rem' }}>
+                        <LoginButton />
                     </div>
                 </div>
             </nav>
