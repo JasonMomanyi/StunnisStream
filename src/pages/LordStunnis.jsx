@@ -66,7 +66,7 @@ const LordStunnis = () => {
                             {/* Replace # with your actual URLs */}
                             <a href="https://discord.com/users/1092210946547654730" target="_blank" rel="noreferrer" style={styles.socialBtn}>DISCORD</a>
                             <a href="https://jasonmomanyi.co.ke" target="_blank" rel="noreferrer" style={styles.socialBtn}>WEB</a>
-                            <a href='https://instagram.com/lord_stunnis' target='_blank' ref={Instagram}
+                            <a href='https://instagram.com/lord_stunnis' target='_blank' rel="noreferrer" style={{...styles.socialBtn, display: 'flex', alignItems: 'center', gap: '5px'}}>IG <Instagram size={14} /></a>
                         </div>
 
                         <div style={styles.stats}>

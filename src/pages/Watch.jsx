@@ -10,6 +10,14 @@ const Watch = () => {
     const contentId = searchParams.get('id');
     const [loading, setLoading] = useState(true);
     const [metadata, setMetadata] = useState(null);
+    const [isBrave, setIsBrave] = useState(false);
+
+    // Detect Brave Browser
+    useEffect(() => {
+        if (navigator.brave && navigator.brave.isBrave) {
+            navigator.brave.isBrave().then(result => setIsBrave(result));
+        }
+    }, []);
 
     // Keyboard Shortcuts Listener
     useEffect(() => {
@@ -155,9 +163,16 @@ const Watch = () => {
                         <kbd style={{ background: '#222', border: '1px solid #444', borderRadius: '4px', padding: '2px 6px', color: '#fff', fontFamily: 'monospace', fontSize: '0.8rem', boxShadow: '0 2px 0 #111' }}>→</kbd> Seek Forward
                     </span>
                 </div>
-                <div style={{ fontSize: '0.9rem', color: '#ffb86c', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255, 184, 108, 0.1)', padding: '0.5rem 1rem', borderRadius: '4px', border: '1px solid rgba(255, 184, 108, 0.2)' }}>
-                    <span role="img" aria-label="bulb">💡</span> <strong>Pro tip:</strong> Use Brave Browser for the best viewing experience.
-                </div>
+                
+                {!isBrave ? (
+                    <div style={{ fontSize: '0.9rem', color: '#ffb86c', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255, 184, 108, 0.1)', padding: '0.5rem 1rem', borderRadius: '4px', border: '1px solid rgba(255, 184, 108, 0.2)' }}>
+                        <span role="img" aria-label="bulb">💡</span> <strong>Pro tip:</strong> Use Brave Browser for the best viewing experience.
+                    </div>
+                ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', opacity: 0.6 }} title="Brave Browser Detected">
+                        <img src="https://cdn.worldvectorlogo.com/logos/brave.svg" alt="Brave Shield" style={{ width: '16px', height: '16px' }} />
+                    </div>
+                )}
             </div>
 
             {/* Info Section */}
