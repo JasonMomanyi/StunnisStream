@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import HeroSection from '../components/Discovery/HeroSection';
 import ContentRow from '../components/Discovery/ContentRow';
+import AIRecommendationRow from '../components/Discovery/AIRecommendationRow';
 import { contentService } from '../services/contentService'; // Real Service
 
 const Home = () => {
@@ -42,6 +43,9 @@ const Home = () => {
             {trending && <HeroSection content={trending} />}
 
             <div style={{ marginTop: '-6rem', position: 'relative', zIndex: 10 }}>
+                {/* AI Recommendations (Only renders if logged in) */}
+                <AIRecommendationRow />
+
                 {categories.map((cat, index) => (
                     <ContentRow key={index} title={cat.title} items={cat.items} />
                 ))}

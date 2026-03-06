@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import streamingRoutes from './routes/streaming.js';
+import aiRoutes from './routes/ai.js';
 
 // Global Error Handlers
 process.on('uncaughtException', (err) => {
@@ -78,6 +79,7 @@ app.use('/api/streaming/stream', streamLimiter);
 
 // Routes
 app.use('/api/streaming', streamingRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Root Health Check (Required for Render)
 app.get('/', (req, res) => {

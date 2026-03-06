@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import VideoPlayer from '../components/VideoPlayer';
 import { contentService } from '../services/contentService';
+import { WatchHistoryManager } from '../utils/watchHistory';
 import { Play, Calendar, Star } from 'lucide-react';
 
 const Watch = () => {
@@ -9,6 +10,43 @@ const Watch = () => {
     const contentId = searchParams.get('id');
     const [loading, setLoading] = useState(true);
     const [metadata, setMetadata] = useState(null);
+
+    // Keyboard Shortcuts Listener
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            // Ignore if active element is an input or textarea
+            if (['input', 'textarea'].includes(document.activeElement?.tagName?.toLowerCase())) return;
+
+            const video = document.querySelector('video');
+            if (!video) return;
+
+            switch (e.key.toLowerCase()) {
+                case ' ':
+                    e.preventDefault();
+                    if (video.paused) video.play();
+                    else video.pause();
+                    break;
+                case 'k':
+                    e.preventDefault();
+                    video.pause();
+                    video.currentTime = 0; // Stop
+                    break;
+                case 'arrowleft':
+                    e.preventDefault();
+                    video.currentTime = Math.max(0, video.currentTime - 10);
+                    break;
+                case 'arrowright':
+                    e.preventDefault();
+                    video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+                    break;
+                default:
+                    break;
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
 
     // Series Specific State
     const [selectedSeasonNumber, setSelectedSeasonNumber] = useState(1);
@@ -27,6 +65,14 @@ const Watch = () => {
                 const details = await contentService.getDetails(targetId, urlType);
 
                 setMetadata(details);
+
+                // Track user history anonymously securely
+                WatchHistoryManager.addWatchedItem({
+                    id: details.id,
+                    title: details.title,
+                    type: details.type,
+                    poster: details.poster || details.backdrop
+                });
 
                 // If Series, load Season 1 Default
                 if (details && (details.type === 'series' || details.type === 'tv')) {
@@ -91,6 +137,27 @@ const Watch = () => {
                     season={isSeries ? selectedSeasonNumber : null}
                     episode={isSeries && currentEpisode ? currentEpisode.number : null}
                 />
+            </div>
+
+            {/* Keyboard Shortcuts & Tips */}
+            <div style={{ maxWidth: '1600px', margin: '0 auto', width: '100%', padding: '1rem 4%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', background: '#050505', borderBottom: '1px solid #111' }}>
+                <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', fontSize: '0.85rem', color: '#888' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <kbd style={{ background: '#222', border: '1px solid #444', borderRadius: '4px', padding: '2px 6px', color: '#fff', fontFamily: 'monospace', fontSize: '0.8rem', boxShadow: '0 2px 0 #111' }}>Space</kbd> Play/Pause
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <kbd style={{ background: '#222', border: '1px solid #444', borderRadius: '4px', padding: '2px 6px', color: '#fff', fontFamily: 'monospace', fontSize: '0.8rem', boxShadow: '0 2px 0 #111' }}>K</kbd> Stop
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <kbd style={{ background: '#222', border: '1px solid #444', borderRadius: '4px', padding: '2px 6px', color: '#fff', fontFamily: 'monospace', fontSize: '0.8rem', boxShadow: '0 2px 0 #111' }}>←</kbd> Seek Back
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <kbd style={{ background: '#222', border: '1px solid #444', borderRadius: '4px', padding: '2px 6px', color: '#fff', fontFamily: 'monospace', fontSize: '0.8rem', boxShadow: '0 2px 0 #111' }}>→</kbd> Seek Forward
+                    </span>
+                </div>
+                <div style={{ fontSize: '0.9rem', color: '#ffb86c', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255, 184, 108, 0.1)', padding: '0.5rem 1rem', borderRadius: '4px', border: '1px solid rgba(255, 184, 108, 0.2)' }}>
+                    <span role="img" aria-label="bulb">💡</span> <strong>Pro tip:</strong> Use Brave Browser for the best viewing experience.
+                </div>
             </div>
 
             {/* Info Section */}
