@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { Search, Bell, Menu, X } from 'lucide-react';
+import { Search, Bell, Menu, X, User } from 'lucide-react';
 import LoginButton from './Auth/LoginButton';
 
 const Navbar = () => {
