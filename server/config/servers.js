@@ -101,20 +101,6 @@ export const STREAMING_SERVERS = {
                 }
                 return `https://autoembed.co/movie/tmdb/${id}`;
             }
-        },
-        {
-            id: 'mock-hls',
-            name: 'Demo HLS Source',
-            priority: 7,
-            baseUrl: 'https://test-streams.mux.dev',
-            embedPattern: '/',
-            active: true,
-            requiresProxy: false,
-            streamType: 'hls',
-            buildUrl: (id, type, season, episode) => {
-                // A reliable public test HLS stream
-                return `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`;
-            }
         }
     ],
 };
