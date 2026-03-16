@@ -14,7 +14,7 @@ const ArtPlayerComponent = ({ option, getInstance, ...rest }) => {
             const customType = {
                 m3u8: function (video, url, artInstance) {
                     if (Hls.isSupported()) {
-                        if (hls) hls.destroy();
+                        if (hls) hls.destroy(); // Clean previous instance
                         
                         // Production-grade buffering setup
                         hls = new Hls({
@@ -45,11 +45,18 @@ const ArtPlayerComponent = ({ option, getInstance, ...rest }) => {
                                 hls.recoverMediaError();
                             } else {
                                 console.error('[Player] Fatal HLS error — switching source');
-                                artInstance.emit('tryNextSource');
+                                // EMIT to parent VideoPlayer
+                                artInstance.emit('error', data);
+                                artInstance.destroy();
                             }
                         });
                         
+                        // Expose for destruction
                         artInstance.hls = hls;
+
+                        artInstance.on('destroy', () => {
+                            if (hls) hls.destroy();
+                        });
 
                     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                         // Native Safari support

@@ -27,34 +27,40 @@ export const resolveBackend = async () => {
 
     // Attempt 1: Koyeb (Primary, Always-on)
     try {
+        console.log('[API] Probing Primary Backend (Koyeb)...');
+        // Playwright extraction takes 5-15s. We must give the backend time to respond!
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-        const res = await fetch(KOYEB_URL.replace('/streaming', ''), { signal: controller.signal });
+        const timeoutId = setTimeout(() => controller.abort(), 20000); // 20s timeout
+        
+        // Use a lightweight route to check health instead of a heavy stream scrape!
+        const res = await fetch(`${KOYEB_URL.replace('/api/streaming', '')}/health`, { signal: controller.signal });
         clearTimeout(timeoutId);
         
-        if (res.ok || res.status < 500) {
-            console.log('[API] Primary Koyeb Backend is active.');
+        if (res.ok) {
+            console.log('[API] Primary Koyeb Backend is alive.');
             activeBackendUrl = KOYEB_URL;
             return { url: activeBackendUrl, warm: true };
         }
-    } catch {
-        console.warn('[API] Koyeb probe failed/timed out, falling back to Vercel.');
+    } catch (err) {
+        console.warn('[API] Koyeb probe failed/timed out, falling back to Vercel.', err);
     }
 
     // Attempt 2: Vercel (Secondary, Serverless)
     try {
+        console.log('[API] Probing Secondary Backend (Vercel)...');
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-        const res = await fetch(VERCEL_URL.replace('/streaming', ''), { signal: controller.signal });
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+        
+        const res = await fetch(`${VERCEL_URL.replace('/api/streaming', '')}/health`, { signal: controller.signal });
         clearTimeout(timeoutId);
         
-        if (res.ok || res.status < 500) {
-            console.log('[API] Secondary Vercel Backend is active.');
+        if (res.ok) {
+            console.log('[API] Secondary Vercel Backend is alive.');
             activeBackendUrl = VERCEL_URL;
             return { url: activeBackendUrl, warm: true };
         }
-    } catch {
-        console.warn('[API] Vercel probe failed/timed out, falling back to Render.');
+    } catch (err) {
+        console.warn('[API] Vercel probe failed/timed out, falling back to Render.', err);
     }
 
     // Attempt 3: Render (Tertiary) - it might be cold, so we mark it as NOT warm

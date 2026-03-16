@@ -18,17 +18,23 @@ export async function pickFastestSource(sources) {
             const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
             try {
-                // HEAD request asks server for headers only, no video bytes downloaded
+                // We use 'no-cors' mode because many video CDN domains block standard cross-origin HEAD requests
+                // with JavaScript. The browser will return an "opaque" response (status 0).
+                // We don't need to read the body/headers, we ONLY care about the network latency it took to resolve.
                 const response = await fetch(source.hls_url, {
-                    method: 'HEAD',
+                    method: 'GET', // GET is safer for opaque requests than HEAD
+                    mode: 'no-cors',
                     signal: controller.signal,
-                    headers: { 'Cache-Control': 'no-cache' }
+                    cache: 'no-store'
                 });
 
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-                const latency = performance.now() - start;
+                // In 'no-cors' mode, status is always 0 (opaque response). This means the server answered!
+                // If it truly failed, fetch() would throw a network error/timeout instead.
+                const latency = Math.round(performance.now() - start);
                 return { ...source, latency };
+            } catch (err) {
+                // This catches actual Network Errors (DNS failure, Timeout, Disconnection)
+                throw err;
             } finally {
                 clearTimeout(timer);
             }
