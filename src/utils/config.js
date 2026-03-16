@@ -2,7 +2,7 @@
  * High Availability API Resolver & Cold-Start Guard
  */
 
-const KOYEB_URL = 'https://your-app.koyeb.app/api/streaming'; // UPDATE THIS WHEN DEPLOYED
+const KOYEB_URL = 'https://forward-paula-lgufy-2aa64c29.koyeb.app/api/streaming'; // Live Koyeb Backend
 const VERCEL_URL = 'https://stunnisstream.vercel.app/api/streaming';
 const RENDER_URL = 'https://stunnisstreambackend.onrender.com/api/streaming';
 
