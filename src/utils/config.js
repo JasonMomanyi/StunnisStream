@@ -2,6 +2,7 @@
  * High Availability API Resolver & Cold-Start Guard
  */
 
+const KOYEB_URL = 'https://your-app.koyeb.app/api/streaming'; // UPDATE THIS WHEN DEPLOYED
 const VERCEL_URL = 'https://stunnisstream.vercel.app/api/streaming';
 const RENDER_URL = 'https://stunnisstreambackend.onrender.com/api/streaming';
 
@@ -10,7 +11,7 @@ let activeBackendUrl = null;
 
 /**
  * Step 1: Sequential Probe to determine the fastest available backend.
- * Evaluates Vercel first (fast). If unavailable, falls back to Render (might be cold).
+ * Evaluates Koyeb first (fastest/always-on). If unavailable, falls back to Vercel. If unavailable, falls back to Render.
  */
 export const resolveBackend = async () => {
     // If running locally, ALWAYS use localhost without failover
@@ -24,18 +25,31 @@ export const resolveBackend = async () => {
         return { url: activeBackendUrl, warm: true }; // Already resolved
     }
 
+    // Attempt 1: Koyeb (Primary, Always-on)
     try {
-        // Probe Vercel with a tight 2000ms timeout
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const res = await fetch(KOYEB_URL.replace('/streaming', ''), { signal: controller.signal });
+        clearTimeout(timeoutId);
         
-        // We ping a lightweight endpoint (e.g., getting genres or just a base path if it exists, but the base / streaming might 404, so we expect any response)
-        // Ensure Vercel is at least reachable
+        if (res.ok || res.status < 500) {
+            console.log('[API] Primary Koyeb Backend is active.');
+            activeBackendUrl = KOYEB_URL;
+            return { url: activeBackendUrl, warm: true };
+        }
+    } catch {
+        console.warn('[API] Koyeb probe failed/timed out, falling back to Vercel.');
+    }
+
+    // Attempt 2: Vercel (Secondary, Serverless)
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
         const res = await fetch(VERCEL_URL.replace('/streaming', ''), { signal: controller.signal });
         clearTimeout(timeoutId);
         
         if (res.ok || res.status < 500) {
-            console.log('[API] Primary Vercel Backend is active.');
+            console.log('[API] Secondary Vercel Backend is active.');
             activeBackendUrl = VERCEL_URL;
             return { url: activeBackendUrl, warm: true };
         }
@@ -43,7 +57,7 @@ export const resolveBackend = async () => {
         console.warn('[API] Vercel probe failed/timed out, falling back to Render.');
     }
 
-    // Fallback to Render - it might be cold, so we mark it as NOT warm
+    // Attempt 3: Render (Tertiary) - it might be cold, so we mark it as NOT warm
     console.log('[API] Routing to Fallback Render Backend (Requires Warm-Up Guard).');
     activeBackendUrl = RENDER_URL;
     return { url: activeBackendUrl, warm: false }; // Requires polling

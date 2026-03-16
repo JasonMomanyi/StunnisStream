@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import SwarmPlayer from './Player/SwarmPlayer';
+import ArtPlayerComponent from './Player/ArtPlayer';
 import PersistentSeekBar from './Player/PersistentSeekBar';
+import { pickFastestSource } from '../utils/race';
 import { robustFetch, resolveBackend, pollBackendReadiness } from '../utils/config';
 
 const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
@@ -58,8 +59,23 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             const data = await response.json();
 
             if (data.success && data.data?.sources?.length > 0) {
-                setSources(data.data.sources);
-                setCurrentSourceIndex(0);
+                // RACE THE SERVERS TO FIND THE BEST ONE
+                try {
+                    setKernelState('RACING'); // Tell UI we are racing servers
+                    const bestSource = await pickFastestSource(data.data.sources);
+                    
+                    // Reorder so the best is first, or just keep them all available
+                    // We'll put the winner at index 0
+                    const otherSources = data.data.sources.filter(s => s !== bestSource);
+                    setSources([bestSource, ...otherSources]);
+                    setCurrentSourceIndex(0);
+                    setKernelState('READY');
+                } catch (raceErr) {
+                    console.warn('[VideoPlayer] Racing failed, falling back to top priority source.', raceErr);
+                    setSources(data.data.sources);
+                    setCurrentSourceIndex(0);
+                    setKernelState('READY');
+                }
             } else {
                 const errorMsg = data.error || 'No streaming sources available for this title.';
                 console.warn('[VideoPlayer] API returned error or empty sources:', errorMsg);
@@ -152,7 +168,9 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     <p style={{ marginTop: '1rem', color: '#ccc', fontWeight: '500' }}>
                         {kernelState === 'WARMING' 
                             ? `Booting Backup Server... ${Math.round(warmupTimeElapsed / 1000)}s / 55s`
-                            : 'Connecting to Server...'}
+                            : kernelState === 'RACING'
+                                ? 'Racing Server Nodes for Best Quality...'
+                                : 'Connecting to Server...'}
                     </p>
                     {kernelState === 'WARMING' && (
                         <p style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#888', maxWidth: '300px', textAlign: 'center' }}>
@@ -198,9 +216,19 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     onLoad={() => setLoading(false)}
                 />
             ) : currentSource?.type === 'hls' ? (
-                <SwarmPlayer
-                    streamUrl={currentSource.url}
-                    onPlaybackError={(err) => handleStreamError(currentSource?.serverId, err)}
+                <ArtPlayerComponent
+                    option={{
+                        url: currentSource.hls_url || currentSource.url,
+                        title: currentSource.serverName,
+                        poster: currentSource.poster || '', // Pass if you have it in state
+                    }}
+                    getInstance={(art) => {
+                        // Hook into artplayer instance if needed
+                        art.on('tryNextSource', () => handleStreamError(currentSource?.serverId, 'MEDIA_ERROR'));
+                        art.on('error', () => handleStreamError(currentSource?.serverId, 'PLAYER_ERROR'));
+                        // Let it render
+                        setLoading(false);
+                    }}
                 />
             ) : (
                 <>

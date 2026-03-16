@@ -2,6 +2,10 @@ import axios from 'axios';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import ServerManager from './ServerManager.js';
 import { SERVER_CONFIG, PROXY_CONFIG, AD_BLOCK_CONFIG } from '../config/servers.js';
+import StreamExtractor from './StreamExtractor.js';
+import NodeCache from 'node-cache';
+
+const cache = new NodeCache({ stdTTL: 3600 }); // Cache streams for 1 hour
 
 // --- AD BLOCKER UTILITY ---
 const AdBlocker = {
@@ -63,35 +67,46 @@ class StreamService {
 
     // Get streaming sources for a media item with fallback
     async getStreamingSources(mediaId, mediaType = 'movie', season = 1, episode = 1) {
-        const availableServers = ServerManager.getAvailableServers();
-        const sources = [];
-
-        // Normalize type
         const type = (mediaType === 'series' || mediaType === 'tv') ? 'tv' : 'movie';
+        const cacheKey = `${mediaId}-${type}-${season}-${episode}`;
 
         console.log(`[StreamService] 🔍 Fetching sources for ${type} ${mediaId} S${season}E${episode}`);
 
+        // 1. Check Cache
+        if (cache.has(cacheKey)) {
+            console.log(`[StreamService] ⚡ Returning cached streams for ${cacheKey}`);
+            return cache.get(cacheKey);
+        }
+
+        const sources = [];
+
+        // 2. Try High Quality Direct Extraction (Playwright)
+        try {
+            console.log(`[StreamService] 🕷️ Attempting Playwright extraction for ${cacheKey}`);
+            const extractedStreams = await StreamExtractor.resolveStreams(mediaId, type, season, episode);
+            sources.push(...extractedStreams);
+        } catch (err) {
+            console.warn(`[StreamService] ⚠️ Playwright extraction failed: ${err.message}`);
+        }
+
+        // 3. Fallback to existing embedded/iframe sources
+        const availableServers = ServerManager.getAvailableServers();
         for (const server of availableServers) {
             try {
-                if (!server.buildUrl) {
-                    console.warn(`[StreamService] ⚠️ Server ${server.id} missing buildUrl function!`);
-                    continue;
-                }
-
-                // Generate direct URL
+                if (!server.buildUrl) continue;
+                // Exclude the ones we already scraped if they match
                 const directUrl = server.buildUrl(mediaId, type, season, episode);
-
                 sources.push({
                     serverId: server.id,
+                    domain: server.baseUrl,
                     serverName: server.name,
                     priority: server.priority,
-                    url: directUrl,
+                    hls_url: server.streamType === 'hls' ? directUrl : null,
+                    url: directUrl, // Fallback embed url
                     quality: 'HD',
                     type: server.streamType || 'embed',
                     requiresProxy: server.requiresProxy
                 });
-
-                console.log(`[StreamService] ✅ Added source: ${server.name}`);
             } catch (err) {
                 console.error(`[StreamService] ❌ Failed to build URL for ${server.name}:`, err.message);
             }
@@ -102,13 +117,18 @@ class StreamService {
             throw new Error('No streaming sources available');
         }
 
-        return {
+        const result = {
             mediaId,
             mediaType: type,
-            sources: sources.sort((a, b) => a.priority - b.priority),
+            sources: sources, // Mixing scraped HLS and fallback Embeds
             fallbackEnabled: true,
             proxyEnabled: PROXY_CONFIG ? PROXY_CONFIG.enabled : false
         };
+
+        // Cache the successful result
+        cache.set(cacheKey, result);
+
+        return result;
     }
 
     // Resolve the best direct streaming URL for front-end (HLS preferred)

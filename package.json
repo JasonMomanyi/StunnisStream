@@ -16,6 +16,7 @@
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "@react-oauth/google": "^0.13.4",
+    "artplayer": "^5.4.0",
     "axios": "^1.13.2",
     "compression": "^1.8.1",
     "cors": "^2.8.6",
@@ -26,8 +27,10 @@
     "https-proxy-agent": "^7.0.6",
     "jwt-decode": "^4.0.0",
     "lucide-react": "^0.563.0",
+    "node-cache": "^5.1.2",
     "p2p-media-loader-core": "^2.2.2",
     "p2p-media-loader-hlsjs": "^2.2.2",
+    "playwright": "^1.58.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.12.0"
