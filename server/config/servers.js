@@ -6,7 +6,7 @@ export const STREAMING_SERVERS = {
             priority: 1,
             baseUrl: 'https://vidsrc.me',
             embedPattern: '/embed/',
-            active: false, // Hostile anti-adblock astronaut overlay
+            active: true, // Hostile anti-adblock astronaut overlay
             requiresProxy: false,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
@@ -80,7 +80,7 @@ export const STREAMING_SERVERS = {
             priority: 5,
             baseUrl: 'https://wootly.ch',
             embedPattern: '/e/',
-            active: false, // Hostile anti-adblock
+            active: true, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
@@ -98,7 +98,7 @@ export const STREAMING_SERVERS = {
             priority: 6,
             baseUrl: 'https://dood.re',
             embedPattern: '/e/',
-            active: false, // Hostile anti-adblock
+            active: true, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
@@ -116,7 +116,7 @@ export const STREAMING_SERVERS = {
             priority: 7,
             baseUrl: 'https://luluvdo.com',
             embedPattern: '/e/',
-            active: false, // Hostile anti-adblock
+            active: true, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
@@ -134,7 +134,7 @@ export const STREAMING_SERVERS = {
             priority: 8,
             baseUrl: 'https://megacloud.tv',
             embedPattern: '/embed-2/e-1/',
-            active: false, // Hostile anti-adblock
+            active: true, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
@@ -152,7 +152,7 @@ export const STREAMING_SERVERS = {
             priority: 9,
             baseUrl: 'https://vidscr.com',
             embedPattern: '/embed/',
-            active: false, // Hostile anti-adblock
+            active: true, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
