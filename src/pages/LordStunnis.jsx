@@ -57,16 +57,15 @@ const LordStunnis = () => {
                     <div style={styles.profileSection}>
                         <h1 style={styles.alias}>LORD<span style={styles.neonText}>STUNNIS</span></h1>
                         <p style={styles.tagline}>LORDSTUNNIS ENTERTAINMENT</p>
-                        <p style={styles.tagline}>I DONT HAVE TO DEAL WITH YOU UNCOPING MECHANISM🫴</p>
+                        <p style={styles.tagline}>I DON'T HAVE TO DEAL WITH YOUR UNCOPING MECHANISM🫴</p>
                         <p style={styles.tagline}>A SMALL PRICE TO PAY FOR SALVATION 🫴</p>
-                        <p style={styles.tagline}>GET EMPOLYED YOU WONT COME</p>
+                        <p style={styles.tagline}>GET EMPOLYED YOU WON'T COME</p>
 
 
                         <div style={styles.socialBar}>
-                            {/* Replace # with your actual URLs */}
                             <a href="https://discord.com/users/1092210946547654730" target="_blank" rel="noreferrer" style={styles.socialBtn}>DISCORD</a>
                             <a href="https://jasonmomanyi.co.ke" target="_blank" rel="noreferrer" style={styles.socialBtn}>WEB</a>
-                            <a href='https://instagram.com/lord_stunnis' target='_blank' rel="noreferrer" style={{...styles.socialBtn, display: 'flex', alignItems: 'center', gap: '5px'}}>IG <Instagram size={14} /></a>
+                            <a href='https://instagram.com/lord_stunnis' target='_blank' rel="noreferrer" style={{ ...styles.socialBtn, display: 'flex', alignItems: 'center', gap: '5px' }}>IG <Instagram size={14} /></a>
                         </div>
 
                         <div style={styles.stats}>
