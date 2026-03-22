@@ -3,7 +3,7 @@ import Hls from 'hls.js';
 import ArtPlayerComponent from './Player/ArtPlayer';
 import PersistentSeekBar from './Player/PersistentSeekBar';
 import { pickFastestSource } from '../utils/race';
-import { robustFetch, resolveBackend, pollBackendReadiness } from '../utils/config';
+import { robustFetch, clearBackendCache } from '../utils/config';
 
 const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const videoRef = useRef(null);
@@ -14,39 +14,13 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [currentSourceIndex, setCurrentSourceIndex] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-
-    // Backend Readiness State Machine: UNKNOWN, WARMING, READY, FAILED
-    const [kernelState, setKernelState] = useState('UNKNOWN');
-    const [warmupTimeElapsed, setWarmupTimeElapsed] = useState(0);
-
-    const MAX_RETRIES = 3;
+    const [statusMessage, setStatusMessage] = useState('Connecting to server...');
 
     const fetchSources = async () => {
         try {
             setLoading(true);
             setError(null);
-
-            // --- COLD START GUARD ---
-            if (kernelState !== 'READY') {
-                const backend = await resolveBackend();
-                if (!backend.warm) {
-                    setKernelState('WARMING');
-                    try {
-                        await pollBackendReadiness(backend.url, (elapsed) => {
-                            setWarmupTimeElapsed(elapsed);
-                        });
-                        setKernelState('READY');
-                    } catch (e) {
-                        setKernelState('FAILED');
-                        setError('Backend failed to wake up. Please try again later. (Error 504)');
-                        setLoading(false);
-                        return; // Stop execution
-                    }
-                } else {
-                    setKernelState('READY');
-                }
-            }
-            // --- END GUARD ---
+            setStatusMessage('Connecting to server...');
 
             const params = new URLSearchParams({
                 type: mediaType,
@@ -55,26 +29,23 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             });
 
             console.log(`[VideoPlayer] Fetching sources for ${mediaId}...`);
+            setStatusMessage('Fetching stream sources...');
             const response = await robustFetch(`/sources/${mediaId}?${params}`);
             const data = await response.json();
 
             if (data.success && data.data?.sources?.length > 0) {
                 // RACE THE SERVERS TO FIND THE BEST ONE
                 try {
-                    setKernelState('RACING'); // Tell UI we are racing servers
+                    setStatusMessage('Racing servers for best quality...');
                     const bestSource = await pickFastestSource(data.data.sources);
                     
-                    // Reorder so the best is first, or just keep them all available
-                    // We'll put the winner at index 0
                     const otherSources = data.data.sources.filter(s => s !== bestSource);
                     setSources([bestSource, ...otherSources]);
                     setCurrentSourceIndex(0);
-                    setKernelState('READY');
                 } catch (raceErr) {
-                    console.warn('[VideoPlayer] Racing failed, falling back to top priority source.', raceErr);
+                    console.warn('[VideoPlayer] Racing failed, using priority order.', raceErr);
                     setSources(data.data.sources);
                     setCurrentSourceIndex(0);
-                    setKernelState('READY');
                 }
             } else {
                 const errorMsg = data.error || 'No streaming sources available for this title.';
@@ -84,9 +55,17 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             }
         } catch (err) {
             console.error('Error fetching sources:', err);
-            setError('Failed to connect to Streaming Server.');
+            setError('Failed to connect to streaming server. Please try again.');
             setLoading(false);
         }
+    };
+
+    // Retry handler — clears backend cache so re-probe happens
+    const handleRetry = () => {
+        clearBackendCache();       // Force re-probe of all backends
+        setSources([]);
+        setCurrentSourceIndex(0);
+        fetchSources();
     };
 
     // Fetch available sources
@@ -98,7 +77,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
 
     const loadSource = (source) => {
         setLoading(true);
-        console.log(`[VideoPlayer] Loading source: ${source.serverName} (${source.type})`);
+        console.log(`[VideoPlayer] Loading source: ${source.serverName || source.domain} (${source.type})`);
 
         // Reset HLS
         if (hlsRef.current) {
@@ -107,34 +86,25 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
         }
 
         if (source.type === 'embed') {
-            // Embed/Iframe Handling
-            // We just set loading false, the iframe will load
-            // setTimeout to simulate load / or wait for onLoad
-            // For iframes, we can't easily detect error, so we assume success.
             setTimeout(() => setLoading(false), 500);
             return;
         }
 
-        // HLS / Proxy Handling
-        const video = videoRef.current;
-        if (!video && source.type !== 'hls') return; // SwarmPlayer has its own ref
-
-        const proxyUrl = source.url; // url already resolved by backend via getStreamingSources or proxy backend
-
         if (source.type === 'hls') {
-            // Handled by SwarmPlayer in return block
+            // Handled by ArtPlayer in the render block
             setLoading(false);
             return;
-        } else {
-            // Direct MP4
-            if (!video) return;
-            video.src = proxyUrl;
-            video.addEventListener('loadedmetadata', () => {
-                setLoading(false);
-                video.play().catch(() => console.log('Autoplay prevented'));
-            });
-            video.addEventListener('error', () => handleStreamError(source.serverId, 'MP4_ERROR'));
         }
+
+        // Direct MP4
+        const video = videoRef.current;
+        if (!video) return;
+        video.src = source.url;
+        video.addEventListener('loadedmetadata', () => {
+            setLoading(false);
+            video.play().catch(() => console.log('Autoplay prevented'));
+        }, { once: true });
+        video.addEventListener('error', () => handleStreamError(source.serverId, 'MP4_ERROR'), { once: true });
     };
 
     // Effect to load source when it changes
@@ -149,7 +119,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
         if (currentSourceIndex < sources.length - 1) {
             setCurrentSourceIndex(prev => prev + 1);
         } else {
-            setError('System Error: All content servers failed.');
+            setError('All content servers failed. Please try again.');
             setLoading(false);
         }
     };
@@ -157,7 +127,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     return (
         <div className="video-player-container" style={{ width: '100%', height: '100%', position: 'relative', background: '#000' }}>
 
-            {/* Overlay UI */}
+            {/* Loading Overlay */}
             {loading && (
                 <div style={{
                     position: 'absolute', inset: 0, zIndex: 10,
@@ -166,20 +136,12 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                 }}>
                     <div className="spinner" style={{ width: '40px', height: '40px', border: '4px solid rgba(255,255,255,0.3)', borderTop: '4px solid #00E676', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div>
                     <p style={{ marginTop: '1rem', color: '#ccc', fontWeight: '500' }}>
-                        {kernelState === 'WARMING' 
-                            ? `Booting Backup Server... ${Math.round(warmupTimeElapsed / 1000)}s / 55s`
-                            : kernelState === 'RACING'
-                                ? 'Racing Server Nodes for Best Quality...'
-                                : 'Connecting to Server...'}
+                        {statusMessage}
                     </p>
-                    {kernelState === 'WARMING' && (
-                        <p style={{ marginTop: '0.5rem', fontSize: '0.85rem', color: '#888', maxWidth: '300px', textAlign: 'center' }}>
-                            Our primary streams are busy. We're spinning up the backup servers for you. This usually takes ~45 seconds.
-                        </p>
-                    )}
                 </div>
             )}
 
+            {/* Error Overlay */}
             {error && !loading && (
                 <div style={{
                     position: 'absolute', inset: 0, zIndex: 20,
@@ -187,8 +149,18 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     background: 'rgba(0,0,0,0.9)', color: 'var(--error)'
                 }}>
                     <h3>Playback Failed</h3>
-                    <p>{error}</p>
-                    <button onClick={fetchSources} style={{ marginTop: '1rem', padding: '0.5rem 1rem' }}>Retry</button>
+                    <p style={{ maxWidth: '400px', textAlign: 'center', marginTop: '0.5rem', color: '#ccc' }}>{error}</p>
+                    <button 
+                        onClick={handleRetry} 
+                        style={{ 
+                            marginTop: '1rem', padding: '0.6rem 1.5rem', 
+                            background: '#00E676', color: '#000', border: 'none', 
+                            borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer',
+                            fontSize: '0.95rem'
+                        }}
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 
@@ -201,7 +173,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                         style={{ background: 'rgba(0,0,0,0.7)', color: '#fff', border: 'none', padding: '0.5rem' }}
                     >
                         {sources.map((s, i) => (
-                            <option key={s.serverId} value={i}>{s.serverName}</option>
+                            <option key={s.serverId || s.domain || i} value={i}>{s.serverName || s.domain}</option>
                         ))}
                     </select>
                 </div>
@@ -219,14 +191,11 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                 <ArtPlayerComponent
                     option={{
                         url: currentSource.hls_url || currentSource.url,
-                        title: currentSource.serverName,
-                        poster: currentSource.poster || '', // Pass if you have it in state
+                        title: currentSource.serverName || currentSource.domain,
+                        poster: currentSource.poster || '',
                     }}
                     getInstance={(art) => {
-                        // Hook into artplayer instance if needed
-                        art.on('tryNextSource', () => handleStreamError(currentSource?.serverId, 'MEDIA_ERROR'));
                         art.on('error', () => handleStreamError(currentSource?.serverId, 'PLAYER_ERROR'));
-                        // Let it render
                         setLoading(false);
                     }}
                 />

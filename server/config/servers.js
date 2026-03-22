@@ -1,52 +1,73 @@
 export const STREAMING_SERVERS = {
     primary: [
         {
-            id: 'megacloud',
-            name: 'MegaCloud',
+            id: 'vidsrcme',
+            name: 'VidSrc.me',
             priority: 1,
-            baseUrl: 'https://megacloud.tv',
-            embedPattern: '/embed-2/e-1/',
-            active: true,
-            requiresProxy: true,
+            baseUrl: 'https://vidsrc.me',
+            embedPattern: '/embed/',
+            active: false, // Hostile anti-adblock astronaut overlay
+            requiresProxy: false,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
-                // MegaCloud logic: typically defaults to vidSrc pattern or similar
-                // Using vidsrc.net/embed logic for now as it's most stable
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://vidsrc.net/embed/tv/${id}/${season}/${episode}`;
+                    return `https://vidsrc.me/embed/tv?tmdb=${id}&season=${s}&episode=${e}`;
                 }
-                return `https://vidsrc.net/embed/movie/${id}`;
+                return `https://vidsrc.me/embed/movie?tmdb=${id}`;
             }
         },
         {
-            id: 'vidscr',
-            name: 'Vidscr',
+            id: 'godriveplayer',
+            name: 'GoDrivePlayer',
             priority: 2,
-            baseUrl: 'https://vidscr.com',
+            baseUrl: 'https://godriveplayer.com',
             embedPattern: '/embed/',
             active: true,
-            requiresProxy: true,
+            requiresProxy: false,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://vidsrc.xyz/embed/tv/${id}/${season}-${episode}`;
+                    return `https://godriveplayer.com/embed/tv/${id}/${s}/${e}`;
                 }
-                return `https://vidsrc.xyz/embed/movie/${id}`;
+                return `https://godriveplayer.com/embed/movie/${id}`;
+            }
+        },
+        {
+            id: 'vidbinge',
+            name: 'VidBinge',
+            priority: 3,
+            baseUrl: 'https://vidbinge.dev',
+            embedPattern: '/embed/',
+            active: true,
+            requiresProxy: false,
+            streamType: 'embed',
+            buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
+                if (type === 'tv') {
+                    return `https://vidbinge.dev/embed/tv/${id}/${s}/${e}`;
+                }
+                return `https://vidbinge.dev/embed/movie/${id}`;
             }
         },
         {
             id: 'upcloud',
             name: 'UpCloud',
-            priority: 3,
+            priority: 4,
             baseUrl: 'https://upcloud.to',
             embedPattern: '/embed/',
             active: true,
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
-                // Fallback to differing provider
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${season}&e=${episode}`;
+                    return `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`;
                 }
                 return `https://multiembed.mov/?video_id=${id}&tmdb=1`;
             }
@@ -56,15 +77,17 @@ export const STREAMING_SERVERS = {
         {
             id: 'wootly',
             name: 'Wootly',
-            priority: 4,
+            priority: 5,
             baseUrl: 'https://wootly.ch',
             embedPattern: '/e/',
-            active: true,
+            active: false, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://vidsrc.pro/embed/tv/${id}/${season}/${episode}`;
+                    return `https://vidsrc.pro/embed/tv/${id}/${s}/${e}`;
                 }
                 return `https://vidsrc.pro/embed/movie/${id}`;
             }
@@ -72,15 +95,17 @@ export const STREAMING_SERVERS = {
         {
             id: 'doodstream',
             name: 'DoodStream',
-            priority: 5,
+            priority: 6,
             baseUrl: 'https://dood.re',
             embedPattern: '/e/',
-            active: true,
+            active: false, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://vidsrc.cc/v2/embed/tv/${id}/${season}/${episode}`;
+                    return `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}`;
                 }
                 return `https://vidsrc.cc/v2/embed/movie/${id}`;
             }
@@ -88,18 +113,55 @@ export const STREAMING_SERVERS = {
         {
             id: 'luluvdo',
             name: 'Luluvdo',
-            priority: 6,
+            priority: 7,
             baseUrl: 'https://luluvdo.com',
             embedPattern: '/e/',
-            active: true,
+            active: false, // Hostile anti-adblock
             requiresProxy: true,
             streamType: 'embed',
             buildUrl: (id, type, season, episode) => {
-                // General fallback
+                const s = season || 1;
+                const e = episode || 1;
                 if (type === 'tv') {
-                    return `https://autoembed.co/tv/tmdb/${id}-${season}-${episode}`;
+                    return `https://autoembed.co/tv/tmdb/${id}-${s}-${e}`;
                 }
                 return `https://autoembed.co/movie/tmdb/${id}`;
+            }
+        },
+        {
+            id: 'megacloud',
+            name: 'MegaCloud',
+            priority: 8,
+            baseUrl: 'https://megacloud.tv',
+            embedPattern: '/embed-2/e-1/',
+            active: false, // Hostile anti-adblock
+            requiresProxy: true,
+            streamType: 'embed',
+            buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
+                if (type === 'tv') {
+                    return `https://vidsrc.net/embed/tv/${id}/${s}/${e}`;
+                }
+                return `https://vidsrc.net/embed/movie/${id}`;
+            }
+        },
+        {
+            id: 'vidscr',
+            name: 'Vidscr',
+            priority: 9,
+            baseUrl: 'https://vidscr.com',
+            embedPattern: '/embed/',
+            active: false, // Hostile anti-adblock
+            requiresProxy: true,
+            streamType: 'embed',
+            buildUrl: (id, type, season, episode) => {
+                const s = season || 1;
+                const e = episode || 1;
+                if (type === 'tv') {
+                    return `https://vidsrc.xyz/embed/tv/${id}/${s}-${e}`;
+                }
+                return `https://vidsrc.xyz/embed/movie/${id}`;
             }
         }
     ],
@@ -116,7 +178,7 @@ export const SERVER_CONFIG = {
 
 // Proxy Configuration
 export const PROXY_CONFIG = {
-    enabled: true,
+    enabled: false,
     // Rotating proxy pool
     proxies: [
         {
@@ -144,7 +206,7 @@ export const PROXY_CONFIG = {
 
 // Ad Blocking Configuration
 export const AD_BLOCK_CONFIG = {
-    enabled: true,
+    enabled: false,
     blockPatterns: [
         /ads?\./i,
         /advert/i,
