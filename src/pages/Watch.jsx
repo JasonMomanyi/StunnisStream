@@ -208,24 +208,44 @@ const Watch = () => {
                             <h3 style={{ margin: 0, fontSize: '1.5rem' }}>Episodes</h3>
 
                             {/* Season Selector */}
-                            <select
-                                value={selectedSeasonNumber}
-                                onChange={(e) => handleSeasonChange(Number(e.target.value))}
-                                style={{
-                                    padding: '0.6rem 2rem',
-                                    background: 'var(--bg-surface)',
-                                    color: '#fff',
-                                    border: '1px solid #333',
-                                    borderRadius: 'var(--radius-md)',
-                                    fontSize: '1rem',
-                                    cursor: 'pointer',
-                                    outline: 'none'
-                                }}
-                            >
+                            <div style={{
+                                display: 'flex',
+                                gap: '0.8rem',
+                                overflowX: 'auto',
+                                paddingBottom: '0.5rem',
+                                flexWrap: 'nowrap',
+                                WebkitOverflowScrolling: 'touch'
+                            }}>
                                 {metadata.seasons.map((s) => (
-                                    <option key={s.id} value={s.number}>{s.title} ({s.episode_count} Eps)</option>
+                                    <button
+                                        key={s.id}
+                                        onClick={() => handleSeasonChange(s.number)}
+                                        style={{
+                                            padding: '0.6rem 1.2rem',
+                                            background: selectedSeasonNumber === s.number ? '#00E676' : '#222',
+                                            color: selectedSeasonNumber === s.number ? '#000' : '#fff',
+                                            border: '1px solid #333',
+                                            borderRadius: '6px',
+                                            fontSize: '0.95rem',
+                                            cursor: 'pointer',
+                                            outline: 'none',
+                                            whiteSpace: 'nowrap',
+                                            fontWeight: selectedSeasonNumber === s.number ? 'bold' : 'normal',
+                                            transition: 'all 0.2s ease-in-out'
+                                        }}
+                                        onFocus={(e) => {
+                                            e.currentTarget.style.borderColor = '#00E676';
+                                            e.currentTarget.style.boxShadow = '0 0 8px rgba(0, 230, 118, 0.4)';
+                                        }}
+                                        onBlur={(e) => {
+                                            e.currentTarget.style.borderColor = '#333';
+                                            e.currentTarget.style.boxShadow = 'none';
+                                        }}
+                                    >
+                                        {s.title} ({s.episode_count} Eps)
+                                    </button>
                                 ))}
-                            </select>
+                            </div>
                         </div>
 
                         {/* Episodes Grid */}

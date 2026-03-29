@@ -166,16 +166,36 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
 
             {/* Source Selector */}
             {sources.length > 1 && !error && (
-                <div style={{ position: 'absolute', top: '1rem', right: '1rem', zIndex: 30 }}>
-                    <select
-                        value={currentSourceIndex}
-                        onChange={(e) => setCurrentSourceIndex(Number(e.target.value))}
-                        style={{ background: 'rgba(0,0,0,0.7)', color: '#fff', border: 'none', padding: '0.5rem' }}
-                    >
-                        {sources.map((s, i) => (
-                            <option key={s.serverId || s.domain || i} value={i}>{s.serverName || s.domain}</option>
-                        ))}
-                    </select>
+                <div style={{ position: 'absolute', top: '1rem', right: '1rem', zIndex: 30, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '80%' }}>
+                    {sources.map((s, i) => (
+                        <button
+                            key={s.serverId || s.domain || i}
+                            onClick={() => setCurrentSourceIndex(i)}
+                            style={{
+                                background: currentSourceIndex === i ? '#00E676' : 'rgba(0,0,0,0.7)',
+                                color: currentSourceIndex === i ? '#000' : '#fff',
+                                border: '1px solid',
+                                borderColor: currentSourceIndex === i ? '#00E676' : '#444',
+                                padding: '0.4rem 0.8rem',
+                                borderRadius: '4px',
+                                fontSize: '0.85rem',
+                                cursor: 'pointer',
+                                fontWeight: currentSourceIndex === i ? 'bold' : 'normal',
+                                transition: 'all 0.2s',
+                                outline: 'none'
+                            }}
+                            onFocus={(e) => {
+                                e.currentTarget.style.borderColor = '#00E676';
+                                e.currentTarget.style.boxShadow = '0 0 8px rgba(0, 230, 118, 0.5)';
+                            }}
+                            onBlur={(e) => {
+                                e.currentTarget.style.borderColor = currentSourceIndex === i ? '#00E676' : '#444';
+                                e.currentTarget.style.boxShadow = 'none';
+                            }}
+                        >
+                            {s.serverName || s.domain}
+                        </button>
+                    ))}
                 </div>
             )}
 
