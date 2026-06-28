@@ -47,6 +47,17 @@ img {
   display: block;
 }
 
+/* TV D-Pad / Remote Focus Styles */
+:focus,
+.focus {
+  outline: 3px solid var(--primary-brand, #00E676) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 15px var(--primary-brand, #00E676) !important;
+  z-index: 999 !important;
+  transition: all 0.15s ease-in-out !important;
+  transform: scale(1.02);
+}
+
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
   width: 8px;

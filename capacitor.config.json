@@ -1,0 +1,9 @@
+{
+  "appId": "com.stunnis.stream",
+  "appName": "StunnisStream",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  }
+}
