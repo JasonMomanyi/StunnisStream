@@ -1,62 +1,110 @@
 /**
- * Server Racing — picks the fastest HLS source by TTFB.
- * Uses no-cors opaque requests to bypass CDN CORS restrictions.
+ * Universal Server Racer — Pings and races both direct HLS streams and Embed servers.
+ * Evaluates real-time TTFB / round-trip ping to pick the fastest, nearest, and cleanest delivery server.
+ */
+
+const PING_TIMEOUT_MS = 2500; // Fast ceiling so user doesn't wait
+
+// Ad penalty in ms to prioritize clean, uninterrupted streams
+const AD_PENALTIES = {
+    clean: 0,
+    low: 40,
+    moderate: 150,
+    high: 350
+};
+
+/**
+ * Pings a single target URL using no-cors fetch to measure network round-trip time.
+ */
+async function pingEndpoint(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
+    const start = performance.now();
+
+    try {
+        await fetch(url, {
+            method: 'HEAD',
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: controller.signal
+        });
+        const latency = Math.round(performance.now() - start);
+        return latency;
+    } catch {
+        // Retry with GET if HEAD is rejected by origin
+        try {
+            const getController = new AbortController();
+            const getTimer = setTimeout(() => getController.abort(), 1200);
+            const getStart = performance.now();
+            await fetch(url, {
+                method: 'GET',
+                mode: 'no-cors',
+                cache: 'no-store',
+                signal: getController.signal
+            });
+            clearTimeout(getTimer);
+            return Math.round(performance.now() - getStart);
+        } catch {
+            return 9999; // Unreachable / timed out
+        }
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Races all candidates and returns the list sorted by effective latency & quality.
+ */
+export async function raceAllSources(sources) {
+    if (!sources || sources.length === 0) return [];
+    if (sources.length === 1) return sources;
+
+    console.log(`[Server Racer] 🏎️ Racing ${sources.length} servers concurrently...`);
+
+    const racePromises = sources.map(async (source) => {
+        // If source is HLS direct stream, ping the stream directly
+        const targetUrl = source.hls_url || source.pingUrl || source.domain || source.url;
+        let latency = 9999;
+
+        if (targetUrl) {
+            try {
+                latency = await pingEndpoint(targetUrl);
+            } catch {
+                latency = 9999;
+            }
+        }
+
+        const adPenalty = AD_PENALTIES[source.adLevel] || 50;
+        const priorityWeight = (source.priority || 5) * 10;
+        // Direct HLS streams receive a 100ms bonus because native video playback is superior to iframes
+        const hlsBonus = source.type === 'hls' ? -100 : 0;
+
+        const effectiveScore = latency + adPenalty + priorityWeight + hlsBonus;
+
+        return {
+            ...source,
+            latency: latency < 9999 ? latency : null,
+            effectiveScore
+        };
+    });
+
+    const results = await Promise.all(racePromises);
+
+    // Sort by effective score ascending (lowest score = fastest & cleanest)
+    const sorted = [...results].sort((a, b) => a.effectiveScore - b.effectiveScore);
+
+    console.log('[Server Racer] 🏁 Race Results:', sorted.map(s => 
+        `${s.serverName || s.serverId}: ${s.latency ? s.latency + 'ms' : 'timeout'} (score: ${s.effectiveScore})`
+    ));
+
+    return sorted;
+}
+
+/**
+ * Returns the single optimal source immediately after racing.
  */
 export async function pickFastestSource(sources) {
-    // Only race sources that have a direct HLS URL (from Playwright extraction)
-    const racableSources = sources.filter(s => !!s.hls_url);
-
-    // If no direct streams exist, skip racing and return the first embed immediately
-    if (racableSources.length === 0) {
-        console.log('[Server Racer] No HLS streams to race. Using first available source.');
-        return sources[0];
-    }
-
-    // If only 1 HLS source, no need to race
-    if (racableSources.length === 1) {
-        console.log('[Server Racer] Single HLS source, skipping race.');
-        return racableSources[0];
-    }
-
-    console.log(`[Server Racer] Racing ${racableSources.length} streams...`);
-    const TIMEOUT_MS = 5000; // 5s max — users shouldn't wait longer
-
-    const results = await Promise.allSettled(
-        racableSources.map(async source => {
-            const start = performance.now();
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
-            try {
-                // no-cors: browser gets an opaque response (status 0), but we measure latency
-                await fetch(source.hls_url, {
-                    method: 'GET',
-                    mode: 'no-cors',
-                    signal: controller.signal,
-                    cache: 'no-store'
-                });
-
-                const latency = Math.round(performance.now() - start);
-                return { ...source, latency };
-            } catch {
-                throw new Error('unreachable');
-            } finally {
-                clearTimeout(timer);
-            }
-        })
-    );
-
-    // Filter to successful pings and sort by latency (TTFB)
-    const alive = results
-        .filter(r => r.status === 'fulfilled')
-        .map(r => r.value)
-        .sort((a, b) => a.latency - b.latency);
-
-    if (alive.length === 0) {
-        console.warn('[Server Racer] All sources timed out. Blind fallback to first.');
-        return racableSources[0];
-    }
-
-    console.log('[Server Racer] Latencies:', alive.map(s => `${s.domain || s.serverName}: ${s.latency}ms`));
-    return alive[0];
+    if (!sources || sources.length === 0) return null;
+    const ranked = await raceAllSources(sources);
+    return ranked[0];
 }

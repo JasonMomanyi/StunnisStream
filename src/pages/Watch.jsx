@@ -192,7 +192,7 @@ const Watch = () => {
                                 <Star size={16} fill="currentColor" /> {metadata.rating}
                             </span>
                             <span>{metadata.year}</span>
-                            <span>{metadata.genres.join(', ')}</span>
+                            <span>{Array.isArray(metadata.genres) ? metadata.genres.join(', ') : (metadata.genres || '')}</span>
                             {isSeries && <span>{metadata.seasons?.length} Seasons</span>}
                         </div>
                         <p style={{ lineHeight: '1.6', color: '#ccc', maxWidth: '800px', marginBottom: '2rem' }}>

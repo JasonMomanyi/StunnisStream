@@ -1,10 +1,13 @@
 /**
- * High Availability API Resolver & Cold-Start Guard
+ * High Availability API Resolver & Fast Fallback Configuration
  */
 
-const KOYEB_URL = 'https://forward-paula-lgufy-2aa64c29.koyeb.app/api/streaming';
-const VERCEL_URL = 'https://stunnisstream.vercel.app/api/streaming';
+const LOCAL_URL = 'http://localhost:5000/api/streaming';
 const RENDER_URL = 'https://stunnisstreambackend.onrender.com/api/streaming';
+const VERCEL_URL = 'https://stunnisstream.vercel.app/api/streaming'; // Available when redeployed
+
+// Read environment override if present
+const ENV_API_URL = import.meta.env?.VITE_API_URL;
 
 // Track the currently active production backend
 let activeBackendUrl = null;
@@ -14,106 +17,100 @@ export const clearBackendCache = () => {
 };
 
 /**
- * Step 1: Sequential Probe to determine the fastest available backend.
- * Evaluates Koyeb first (fastest/always-on). If unavailable, falls back to Vercel. If unavailable, falls back to Render.
+ * Fast Concurrent Probe to determine the fastest active backend.
+ * Checks local dev environment first, then tests cloud backends with quick timeout.
  */
 export const resolveBackend = async () => {
     if (activeBackendUrl) {
-        return { url: activeBackendUrl, warm: true }; // Already resolved
+        return { url: activeBackendUrl, warm: true };
     }
 
-    // Attempt 1: Koyeb (Primary, Always-on)
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch(KOYEB_URL.replace('/api/streaming', '/health'), { signal: controller.signal });
-        clearTimeout(timeoutId);
-        
-        if (res.ok) {
-            console.log('[API] Primary Koyeb Backend is active.');
-            activeBackendUrl = KOYEB_URL;
-            return { url: activeBackendUrl, warm: true };
-        }
-    } catch {
-        console.warn('[API] Koyeb probe failed/timed out, falling back to Vercel.');
+    // 1. If running locally in development, always use local backend
+    if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+        activeBackendUrl = LOCAL_URL;
+        return { url: activeBackendUrl, warm: true };
     }
 
-    // Attempt 2: Vercel (Secondary, Serverless)
+    // 2. If an environment variable is explicitly set and not pointing to dead domains
+    if (ENV_API_URL && !ENV_API_URL.includes('koyeb')) {
+        activeBackendUrl = ENV_API_URL;
+        return { url: activeBackendUrl, warm: true };
+    }
+
+    // 3. Fast Probe on Render
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
-        const res = await fetch(VERCEL_URL.replace('/api/streaming', '/api/streaming/servers/health'), { signal: controller.signal });
+        const res = await fetch(RENDER_URL.replace('/api/streaming', '/health'), {
+            signal: controller.signal
+        });
         clearTimeout(timeoutId);
-        
+
         if (res.ok) {
-            console.log('[API] Secondary Vercel Backend is active.');
-            activeBackendUrl = VERCEL_URL;
+            console.log('[API] Render backend is online & warm.');
+            activeBackendUrl = RENDER_URL;
             return { url: activeBackendUrl, warm: true };
         }
     } catch {
-        console.warn('[API] Vercel probe failed/timed out, falling back to Render.');
+        console.warn('[API] Render backend cold or slow, proceeding with fallback.');
     }
 
-    // Attempt 3: Render (Tertiary) - it might be cold, so we mark it as NOT warm
-    console.log('[API] Routing to Fallback Render Backend (Requires Warm-Up Guard).');
+    // Default to Render URL (even if spinning up)
     activeBackendUrl = RENDER_URL;
-    return { url: activeBackendUrl, warm: false }; // Requires polling
+    return { url: activeBackendUrl, warm: false };
 };
 
 /**
- * Step 2: Exponential Backoff Mathematical Polling
- * Polling interval formula: interval(n) = min(1000 * 1.5^n, 8000)
- * Hard Deadline: 55000ms (55s)
+ * Polling helper for background warming
  */
 export const pollBackendReadiness = async (backendUrl, onTick) => {
-    const BASE = 1000;
-    const FACTOR = 1.5;
-    const MAX_INTERVAL = 8000;
-    const DEADLINE = 55000;
-    
+    const DEADLINE = 30000;
     const startTime = Date.now();
-    let n = 0;
-
-    // Use the base URL for health check to avoid 404s on the streaming root
     const healthUrl = backendUrl.replace('/api/streaming', '/health');
 
     while (Date.now() - startTime < DEADLINE) {
         try {
             const res = await fetch(healthUrl, { method: 'GET' });
             if (res.ok) {
-                console.log(`[API Guard] Backend ${backendUrl} is READY! Boot time: ${Date.now() - startTime}ms`);
+                console.log(`[API Guard] Backend ${backendUrl} is ready!`);
                 return true;
             }
         } catch {
-            // Expected during cold start (Connection Refused / Gateway Timeout)
+            // Expected during sleep spin-up
         }
 
         const elapsed = Date.now() - startTime;
-        if (onTick) onTick(elapsed); // Update UI with current wait time
-
-        // Calculate next tick interval
-        const interval = Math.min(BASE * Math.pow(FACTOR, n), MAX_INTERVAL);
-        n++;
-        
-        console.log(`[API Guard] Backend cold. Retrying in ${Math.round(interval)}ms...`);
-        await new Promise(resolve => setTimeout(resolve, interval));
+        if (onTick) onTick(elapsed);
+        await new Promise(resolve => setTimeout(resolve, 2000));
     }
 
-    console.error(`[API Guard] FATAL: Backend ${backendUrl} failed to wake up after 55 seconds.`);
-    throw new Error('Backend Timeout');
+    return false;
 };
 
 /**
- * Simple getter for non-async usage once resolved
+ * Simple getter for non-async usage
  */
 export const getApiBaseUrl = () => {
-    return activeBackendUrl || VERCEL_URL; // Fallback to Vercel if called synchronously early
+    return activeBackendUrl || RENDER_URL;
 };
 
 /**
- * Standard fetch wrapper that inherently waits for backend resolution
+ * Resilient fetch wrapper with fast 4.5s ceiling to prevent UI stalls
  */
 export const robustFetch = async (endpoint, options = {}) => {
     const { url } = await resolveBackend();
-    return fetch(`${url}${endpoint}`, options);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4500);
+
+    try {
+        const response = await fetch(`${url}${endpoint}`, {
+            ...options,
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        return response;
+    } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+    }
 };
