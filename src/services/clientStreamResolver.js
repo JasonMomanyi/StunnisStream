@@ -44,16 +44,18 @@ export const STREAM_SERVERS = [
         }
     },
     {
-        id: 'superembed',
-        name: 'SuperEmbed HD',
+        id: 'multiembed',
+        name: 'MultiEmbed VIP',
         adLevel: 'low',
         priority: 4,
-        pingUrl: 'https://superembed.stream/favicon.ico',
+        pingUrl: 'https://multiembed.mov/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
+            const s = season || 1;
+            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://superembed.stream/embed/tv/${id}/${season}/${episode}`;
+                return `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`;
             }
-            return `https://superembed.stream/embed/movie/${id}`;
+            return `https://multiembed.mov/?video_id=${id}&tmdb=1`;
         }
     },
     {

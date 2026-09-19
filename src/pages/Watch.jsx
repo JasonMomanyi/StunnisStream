@@ -140,10 +140,11 @@ const Watch = () => {
             {/* Player Section */}
             <div style={{ width: '100%', maxWidth: '1600px', margin: '0 auto', aspectRatio: '16/9', maxHeight: '85vh', position: 'relative' }}>
                 <VideoPlayer
+                    key={`${metadata.id}-${isSeries ? selectedSeasonNumber : 'm'}-${isSeries ? (currentEpisode ? currentEpisode.number : 1) : ''}`}
                     mediaId={metadata.id}
                     mediaType={metadata.type}
                     season={isSeries ? selectedSeasonNumber : null}
-                    episode={isSeries && currentEpisode ? currentEpisode.number : null}
+                    episode={isSeries ? (currentEpisode ? currentEpisode.number : 1) : null}
                 />
             </div>
 

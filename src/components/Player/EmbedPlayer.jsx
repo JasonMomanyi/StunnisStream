@@ -2,21 +2,39 @@ import React, { useEffect, useRef, useState } from 'react';
 
 const EmbedPlayer = ({ src, title, onLoad, onError }) => {
     const iframeRef = useRef(null);
-    const [timedOut, setTimedOut] = useState(false);
+    const timeoutTimerRef = useRef(null);
+    const hasLoadedRef = useRef(false);
 
     useEffect(() => {
-        setTimedOut(false);
-        // Failover watchdog: if stream doesn't respond or load within 12 seconds
-        const timer = setTimeout(() => {
-            console.warn('[EmbedPlayer] Stream connection timeout for:', src);
-            setTimedOut(true);
-            if (onError) onError('TIMEOUT');
-        }, 12000);
+        hasLoadedRef.current = false;
 
-        return () => clearTimeout(timer);
+        // Clear any previous timer
+        if (timeoutTimerRef.current) {
+            clearTimeout(timeoutTimerRef.current);
+        }
+
+        // Connection timeout: only fires if iframe never triggers load within 15 seconds
+        timeoutTimerRef.current = setTimeout(() => {
+            if (!hasLoadedRef.current) {
+                console.warn('[EmbedPlayer] Initial load timeout for:', src);
+                if (onError) onError('TIMEOUT');
+            }
+        }, 15000);
+
+        return () => {
+            if (timeoutTimerRef.current) {
+                clearTimeout(timeoutTimerRef.current);
+            }
+        };
     }, [src, onError]);
 
     const handleLoad = () => {
+        hasLoadedRef.current = true;
+        // IMPORTANT: Cancel the timeout immediately once loaded so it NEVER interrupts playback!
+        if (timeoutTimerRef.current) {
+            clearTimeout(timeoutTimerRef.current);
+            timeoutTimerRef.current = null;
+        }
         if (onLoad) onLoad();
     };
 

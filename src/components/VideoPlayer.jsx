@@ -11,6 +11,8 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const videoRef = useRef(null);
     const lastPlaybackTimeRef = useRef(0);
     const hasManuallySelectedSource = useRef(false);
+    const isPlaybackActiveRef = useRef(false);
+    const activeServerIdRef = useRef(null);
 
     // Source & Playback State
     const [sources, setSources] = useState([]);
@@ -18,15 +20,16 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [switchNotice, setSwitchNotice] = useState(null);
-    const [racingActive, setRacingActive] = useState(false);
+    const [directStreamNotice, setDirectStreamNotice] = useState(false);
 
-    // Fallback switch helper with time preservation
-    const switchToServer = useCallback((nextIndex, reason = 'failover') => {
+    // Safe server switcher
+    const switchToServer = useCallback((nextIndex, reason = 'manual') => {
         setSources(currentSources => {
-            if (nextIndex < currentSources.length) {
+            if (nextIndex >= 0 && nextIndex < currentSources.length) {
                 const target = currentSources[nextIndex];
+                activeServerIdRef.current = target.serverId;
                 const latencyLabel = target.latency ? ` (${target.latency}ms)` : '';
-                setSwitchNotice(`Switching to backup server: ${target.serverName || target.serverId}${latencyLabel}...`);
+                setSwitchNotice(`${reason === 'failover' ? 'Failing over to' : 'Switching to'}: ${target.serverName || target.serverId}${latencyLabel}...`);
                 setTimeout(() => setSwitchNotice(null), 3500);
                 setCurrentSourceIndex(nextIndex);
                 setLoading(true);
@@ -38,58 +41,85 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
         });
     }, []);
 
+    // Failover handler triggered ONLY when a stream actually fails
     const handleStreamError = useCallback((serverId, errorType) => {
-        console.warn(`[VideoPlayer] Stream failover triggered for ${serverId}:`, errorType);
+        console.warn(`[VideoPlayer] Stream error reported on ${serverId}:`, errorType);
+        // Only failover if error is on the active server
+        if (serverId && activeServerIdRef.current && serverId !== activeServerIdRef.current) {
+            return;
+        }
+
+        isPlaybackActiveRef.current = false;
         setCurrentSourceIndex(prev => {
             const next = prev + 1;
-            switchToServer(next, errorType);
-            return prev; // State update handled in switchToServer
+            switchToServer(next, 'failover');
+            return prev;
         });
     }, [switchToServer]);
 
-    // Initialize Sources: Instant 0ms Client Fallback + Background Racing + Cloud Query
+    // Handle successful player load
+    const handlePlayerLoaded = useCallback(() => {
+        setLoading(false);
+        isPlaybackActiveRef.current = true;
+    }, []);
+
+    // Initialize Sources: Instant 0ms Client Synthesis + Background Racing without disrupting active stream
     useEffect(() => {
         if (!mediaId) return;
 
         let isMounted = true;
         hasManuallySelectedSource.current = false;
+        isPlaybackActiveRef.current = false;
         setError(null);
         setLoading(true);
+        setDirectStreamNotice(false);
+
+        // Normalize series season/episode numbers (ensure minimum of 1 for series)
+        const isSeries = mediaType === 'series' || mediaType === 'tv';
+        const sNum = isSeries ? (season || 1) : null;
+        const eNum = isSeries ? (episode || 1) : null;
 
         // STEP 1: Instant 0ms Client Synthesis (Video starts immediately)
-        const instantPool = getInstantClientSources(mediaId, mediaType, season, episode);
+        const instantPool = getInstantClientSources(mediaId, mediaType, sNum, eNum);
         setSources(instantPool);
         setCurrentSourceIndex(0);
+        activeServerIdRef.current = instantPool[0]?.serverId;
 
         // STEP 2: Concurrently Race All Servers (Evaluates live ping in background)
-        setRacingActive(true);
         raceAllSources(instantPool).then(rankedPool => {
             if (!isMounted) return;
-            setRacingActive(false);
 
             if (rankedPool.length > 0) {
-                setSources(rankedPool);
-
-                // If user has not explicitly clicked a different server, promote the fastest ping winner
-                if (!hasManuallySelectedSource.current) {
+                // If user hasn't actively started watching yet, we can safely pick the fastest winner
+                if (!isPlaybackActiveRef.current && !hasManuallySelectedSource.current) {
+                    setSources(rankedPool);
+                    setCurrentSourceIndex(0);
+                    activeServerIdRef.current = rankedPool[0].serverId;
                     const fastest = rankedPool[0];
                     if (fastest.latency) {
                         setSwitchNotice(`Optimized: Connected to nearest server (${fastest.serverName} • ${fastest.latency}ms)`);
                         setTimeout(() => setSwitchNotice(null), 3000);
                     }
-                    setCurrentSourceIndex(0);
+                } else {
+                    // User IS ALREADY WATCHING: Update latencies on buttons WITHOUT restarting the video!
+                    setSources(prevSources => {
+                        const updated = prevSources.map(s => {
+                            const match = rankedPool.find(r => r.serverId === s.serverId);
+                            return match ? { ...s, latency: match.latency, effectiveScore: match.effectiveScore } : s;
+                        });
+                        return updated;
+                    });
                 }
             }
         }).catch(err => {
             console.warn('[VideoPlayer] Racing non-critical failure:', err);
-            setRacingActive(false);
         });
 
         // STEP 3: Query Backend for Direct Scraped HLS Streams (If backend is awake)
         const params = new URLSearchParams({
             type: mediaType,
-            ...(season && { season }),
-            ...(episode && { episode })
+            ...(sNum && { season: sNum }),
+            ...(eNum && { episode: eNum })
         });
 
         robustFetch(`/sources/${mediaId}?${params}`)
@@ -100,18 +130,23 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     const hlsDirectStreams = data.data.sources.filter(s => s.hls_url || s.type === 'hls');
 
                     if (hlsDirectStreams.length > 0) {
-                        console.log(`[VideoPlayer] ⚡ Merged ${hlsDirectStreams.length} direct HLS stream(s) from backend!`);
-                        setSources(prev => {
-                            // Prepend direct HLS streams so they take #1 priority
-                            const combined = [...hlsDirectStreams, ...prev.filter(p => p.type !== 'hls')];
-                            return combined;
-                        });
+                        console.log(`[VideoPlayer] ⚡ Found ${hlsDirectStreams.length} direct HLS stream(s) from backend.`);
+                        // If user hasn't loaded yet, prepend HLS stream
+                        if (!isPlaybackActiveRef.current && !hasManuallySelectedSource.current) {
+                            setSources(prev => [...hlsDirectStreams, ...prev]);
+                            setCurrentSourceIndex(0);
+                            activeServerIdRef.current = hlsDirectStreams[0].serverId;
+                        } else {
+                            // User is already streaming embed smoothly; notify that HD Direct stream is ready
+                            setDirectStreamNotice(true);
+                            setSources(prev => [...hlsDirectStreams, ...prev]);
+                        }
                     }
                 }
             })
             .catch(() => {
-                // Completely fine — client-side embeds are already running cleanly!
-                console.log('[VideoPlayer] Backend cold/standby — using client embed delivery.');
+                // Background backend is cold/standby — client embed continues without interruption
+                console.log('[VideoPlayer] Backend standby — client embed streaming active.');
             });
 
         return () => {
@@ -123,17 +158,21 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
 
     const handleManualSourceSelect = (index) => {
         hasManuallySelectedSource.current = true;
-        setCurrentSourceIndex(index);
-        setLoading(true);
+        switchToServer(index, 'manual');
     };
 
     const handleRetry = () => {
         clearBackendCache();
+        hasManuallySelectedSource.current = false;
+        isPlaybackActiveRef.current = false;
         setCurrentSourceIndex(0);
         setError(null);
         setLoading(true);
-        const instantPool = getInstantClientSources(mediaId, mediaType, season, episode);
+        const sNum = (mediaType === 'series' || mediaType === 'tv') ? (season || 1) : null;
+        const eNum = (mediaType === 'series' || mediaType === 'tv') ? (episode || 1) : null;
+        const instantPool = getInstantClientSources(mediaId, mediaType, sNum, eNum);
         setSources(instantPool);
+        activeServerIdRef.current = instantPool[0]?.serverId;
     };
 
     return (
@@ -147,7 +186,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
             boxShadow: '0 8px 32px rgba(0,0,0,0.8)'
         }}>
 
-            {/* Notification Toast for Seamless Failover & Speed Optimization */}
+            {/* Notification Toast for Failover / Speed Optimization */}
             {switchNotice && (
                 <div style={{
                     position: 'absolute',
@@ -171,6 +210,33 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                 }}>
                     <Zap size={15} color="#00E676" />
                     <span>{switchNotice}</span>
+                </div>
+            )}
+
+            {/* Direct HLS Stream Available Notification */}
+            {directStreamNotice && (
+                <div 
+                    onClick={() => handleManualSourceSelect(0)}
+                    style={{
+                        position: 'absolute',
+                        bottom: '1rem',
+                        left: '1rem',
+                        zIndex: 35,
+                        background: 'rgba(0, 230, 118, 0.9)',
+                        color: '#000',
+                        borderRadius: '20px',
+                        padding: '0.4rem 1rem',
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.4rem',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 15px rgba(0, 230, 118, 0.4)',
+                        transition: 'transform 0.2s'
+                    }}
+                >
+                    <Zap size={14} /> Switch to Direct HD Stream (Faster & Ad-Free)
                 </div>
             )}
 
@@ -201,7 +267,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     </p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.5rem', color: '#888', fontSize: '0.8rem' }}>
                         <ShieldCheck size={14} color="#00E676" />
-                        <span>Instant Delivery & AdShield Active</span>
+                        <span>Instant Delivery & Auto-Failover Active</span>
                     </div>
                 </div>
             )}
@@ -261,13 +327,13 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                     {sources.map((s, i) => {
                         const isCurrent = currentSourceIndex === i;
                         const hasLatency = s.latency !== null && s.latency !== undefined;
-                        const isFast = hasLatency && s.latency < 120;
+                        const isFast = hasLatency && s.latency < 900;
 
                         return (
                             <button
                                 key={s.serverId || s.url || i}
                                 onClick={() => handleManualSourceSelect(i)}
-                                title={hasLatency ? `Round-trip ping: ${s.latency}ms` : 'Click to switch'}
+                                title={hasLatency ? `Round-trip ping: ${s.latency}ms` : 'Click to switch server'}
                                 style={{
                                     background: isCurrent
                                         ? '#00E676'
@@ -315,12 +381,12 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                 </div>
             )}
 
-            {/* Video Players (ArtPlayer for HLS direct, EmbedPlayer with sandbox for Embeds) */}
+            {/* Video Players */}
             {currentSource?.type === 'embed' ? (
                 <EmbedPlayer
                     src={currentSource.url}
                     title={currentSource.serverName || currentSource.domain}
-                    onLoad={() => setLoading(false)}
+                    onLoad={handlePlayerLoaded}
                     onError={(errType) => handleStreamError(currentSource.serverId, errType)}
                 />
             ) : currentSource?.type === 'hls' ? (
@@ -338,7 +404,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                                 lastPlaybackTimeRef.current = art.currentTime;
                             }
                         });
-                        setLoading(false);
+                        handlePlayerLoaded();
                     }}
                 />
             ) : (
@@ -349,7 +415,7 @@ const VideoPlayer = ({ mediaId, mediaType = 'movie', season, episode }) => {
                         className="video-player"
                         playsInline
                         style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                        onLoadedMetadata={() => setLoading(false)}
+                        onLoadedMetadata={handlePlayerLoaded}
                         onError={() => handleStreamError(currentSource?.serverId, 'MP4_ERROR')}
                     />
                     <PersistentSeekBar videoRef={videoRef} />
