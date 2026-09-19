@@ -6,12 +6,12 @@ const EmbedPlayer = ({ src, title, onLoad, onError }) => {
 
     useEffect(() => {
         setTimedOut(false);
-        // If iframe doesn't trigger load within 9 seconds, notify parent for failover
+        // Failover watchdog: if stream doesn't respond or load within 12 seconds
         const timer = setTimeout(() => {
-            console.warn('[EmbedPlayer] Iframe load timeout for:', src);
+            console.warn('[EmbedPlayer] Stream connection timeout for:', src);
             setTimedOut(true);
             if (onError) onError('TIMEOUT');
-        }, 9000);
+        }, 12000);
 
         return () => clearTimeout(timer);
     }, [src, onError]);
@@ -31,8 +31,8 @@ const EmbedPlayer = ({ src, title, onLoad, onError }) => {
                 height="100%"
                 frameBorder="0"
                 allowFullScreen
-                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                sandbox="allow-scripts allow-same-origin allow-presentation allow-forms"
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+                referrerPolicy="origin"
                 onLoad={handleLoad}
                 style={{
                     position: 'absolute',

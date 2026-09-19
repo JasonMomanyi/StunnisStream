@@ -1,20 +1,20 @@
 /**
- * Client Stream Resolver — Instantaneous 0ms Fallback & Embed Synthesizer
- * Generates direct embed sources for TMDB media immediately without waiting for sleeping backends.
+ * Client Stream Resolver — Instantaneous 0ms Fallback & Multi-Mirror Synthesizer
+ * Uses actively verified 2025/2026 streaming mirrors.
  */
 
 export const STREAM_SERVERS = [
     {
-        id: 'vidbinge',
-        name: 'VidBinge (Ultra Fast)',
+        id: 'vidsrcto',
+        name: 'VidSrc TO (Ultra Fast)',
         adLevel: 'clean',
         priority: 1,
-        pingUrl: 'https://vidbinge.dev/favicon.ico',
+        pingUrl: 'https://vidsrc.to/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
             if (type === 'tv' || type === 'series') {
-                return `https://vidbinge.dev/embed/tv/${id}/${season}/${episode}`;
+                return `https://vidsrc.to/embed/tv/${id}/${season}/${episode}`;
             }
-            return `https://vidbinge.dev/embed/movie/${id}`;
+            return `https://vidsrc.to/embed/movie/${id}`;
         }
     },
     {
@@ -31,108 +31,94 @@ export const STREAM_SERVERS = [
         }
     },
     {
-        id: 'multiembed',
-        name: 'MultiEmbed VIP',
-        adLevel: 'low',
+        id: 'twoembed',
+        name: '2Embed VIP',
+        adLevel: 'clean',
         priority: 3,
-        pingUrl: 'https://multiembed.mov/favicon.ico',
+        pingUrl: 'https://www.2embed.cc/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`;
+                return `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${episode}`;
             }
-            return `https://multiembed.mov/?video_id=${id}&tmdb=1`;
+            return `https://www.2embed.cc/embed/${id}`;
         }
     },
     {
-        id: 'godriveplayer',
-        name: 'GoDrive HD',
+        id: 'superembed',
+        name: 'SuperEmbed HD',
         adLevel: 'low',
         priority: 4,
-        pingUrl: 'https://godriveplayer.com/favicon.ico',
+        pingUrl: 'https://superembed.stream/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://godriveplayer.com/embed/tv/${id}/${s}/${e}`;
+                return `https://superembed.stream/embed/tv/${id}/${season}/${episode}`;
             }
-            return `https://godriveplayer.com/embed/movie/${id}`;
+            return `https://superembed.stream/embed/movie/${id}`;
+        }
+    },
+    {
+        id: 'vidsrcpm',
+        name: 'VidSrc PM',
+        adLevel: 'low',
+        priority: 5,
+        pingUrl: 'https://vidsrc.pm/favicon.ico',
+        buildUrl: (id, type, season = 1, episode = 1) => {
+            if (type === 'tv' || type === 'series') {
+                return `https://vidsrc.pm/embed/tv/${id}/${season}/${episode}`;
+            }
+            return `https://vidsrc.pm/embed/movie/${id}`;
         }
     },
     {
         id: 'smashystream',
         name: 'Smashy Stream',
         adLevel: 'low',
-        priority: 5,
+        priority: 6,
         pingUrl: 'https://embed.smashystream.com/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://embed.smashystream.com/playere.php?tmdb=${id}&season=${s}&episode=${e}`;
+                return `https://embed.smashystream.com/playere.php?tmdb=${id}&season=${season}&episode=${episode}`;
             }
             return `https://embed.smashystream.com/playere.php?tmdb=${id}`;
         }
     },
     {
-        id: 'moviesapi',
-        name: 'MoviesAPI Club',
+        id: 'godriveplayer',
+        name: 'GoDrive HD',
         adLevel: 'low',
-        priority: 6,
-        pingUrl: 'https://moviesapi.club/favicon.ico',
-        buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
-            if (type === 'tv' || type === 'series') {
-                return `https://moviesapi.club/tv/${id}-${s}-${e}`;
-            }
-            return `https://moviesapi.club/movie/${id}`;
-        }
-    },
-    {
-        id: 'vidsrccc',
-        name: 'VidSrc v2',
-        adLevel: 'moderate',
         priority: 7,
-        pingUrl: 'https://vidsrc.cc/favicon.ico',
+        pingUrl: 'https://godriveplayer.com/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}`;
+                return `https://godriveplayer.com/embed/tv/${id}/${season}/${episode}`;
             }
-            return `https://vidsrc.cc/v2/embed/movie/${id}`;
+            return `https://godriveplayer.com/embed/movie/${id}`;
         }
     },
     {
-        id: 'vidsrcxyz',
-        name: 'VidSrc XYZ',
+        id: 'vidsrcnet',
+        name: 'VidSrc Net',
         adLevel: 'moderate',
         priority: 8,
-        pingUrl: 'https://vidsrc.xyz/favicon.ico',
+        pingUrl: 'https://vidsrc.net/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://vidsrc.xyz/embed/tv/${id}/${s}-${e}`;
+                return `https://vidsrc.net/embed/tv/${id}/${season}/${episode}`;
             }
-            return `https://vidsrc.xyz/embed/movie/${id}`;
+            return `https://vidsrc.net/embed/movie/${id}`;
         }
     },
     {
-        id: 'vidsrcme',
-        name: 'VidSrc Standard (Fallback)',
-        adLevel: 'high',
+        id: 'vidbinge',
+        name: 'VidBinge (Mirror)',
+        adLevel: 'moderate',
         priority: 9,
-        pingUrl: 'https://vidsrc.me/favicon.ico',
+        pingUrl: 'https://vidbinge.dev/favicon.ico',
         buildUrl: (id, type, season = 1, episode = 1) => {
-            const s = season || 1;
-            const e = episode || 1;
             if (type === 'tv' || type === 'series') {
-                return `https://vidsrc.me/embed/tv?tmdb=${id}&season=${s}&episode=${e}`;
+                return `https://vidbinge.dev/embed/tv/${id}/${season}/${episode}`;
             }
-            return `https://vidsrc.me/embed/movie?tmdb=${id}`;
+            return `https://vidbinge.dev/embed/movie/${id}`;
         }
     }
 ];
